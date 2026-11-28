@@ -1,2 +1,3 @@
-# appilication-kick-arena
-Website deployed via GitHub Pages
+# Appilication kick arena
+
+Hosted on GitHub Pages.
