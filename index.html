@@ -1,0 +1,517 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>KickArena Staff Desk</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: a single centered column. Header with language switch, role tabs, one form card at a time, owner review desk as a fourth tab. */
+:root {
+  --bg: #0a0c12;
+  --panel: #12151e;
+  --panel-2: #181c28;
+  --line: #262b3a;
+  --fg: #e8ebf3;
+  --muted: #8d95aa;
+  --accent: #4aa3ff;
+  --good: #46e39a;
+  --bad: #ff5d6c;
+  --warn: #ffb347;
+  --orange: #ff8a1f;
+  --disp: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #f2f4f9; --panel: #ffffff; --panel-2: #eef1f8; --line: #d7dce9; --fg: #131722; --muted: #5c657c;
+    --accent: #1f6fd6; --good: #10915b; --bad: #d2354a; --warn: #b8700f; --orange: #d86a00;
+    color-scheme: light;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #f2f4f9; --panel: #ffffff; --panel-2: #eef1f8; --line: #d7dce9; --fg: #131722; --muted: #5c657c;
+  --accent: #1f6fd6; --good: #10915b; --bad: #d2354a; --warn: #b8700f; --orange: #d86a00;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.5;
+  padding-block: 20px 56px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.brand { font-family: var(--disp); font-weight: 700; font-size: 22px; letter-spacing: .06em; text-transform: uppercase; }
+.brand span { color: var(--accent); }
+.lang { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+select, input, textarea, button { font: inherit; color: inherit; }
+select, input[type=text], input[type=number], textarea {
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; width: 100%;
+}
+select { width: auto; padding: 7px 10px; }
+textarea { min-height: 96px; resize: vertical; }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.intro { color: var(--muted); max-width: 62ch; margin: 0; }
+.titles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.title-tile { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.title-tile small { color: var(--muted); font-size: 12px; }
+.tag { font-family: var(--disp); font-weight: 700; letter-spacing: .08em; font-size: 14px; padding: 4px 10px; border-radius: 6px; width: fit-content; }
+.tag.dev { background: #050507; color: #fff; box-shadow: 0 0 0 1px #fff, 0 0 12px rgba(255,255,255,.55); }
+.tag.adm { background: rgba(40,150,255,.14); color: #5db4ff; box-shadow: 0 0 0 1px #3d9bff, 0 0 12px rgba(61,155,255,.7); }
+.tag.tst { background: #050507; color: #fff; box-shadow: 0 0 0 1px #50ff8c, 0 0 12px rgba(80,255,140,.6); }
+.tag.bld { background: rgba(255,140,30,.14); color: #ffa24d; box-shadow: 0 0 0 1px #ff8a1f, 0 0 12px rgba(255,138,31,.65); }
+:root[data-theme="light"] .tag.dev, :root[data-theme="light"] .tag.tst { color: #fff; }
+nav { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+nav button { background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 8px 12px; color: var(--muted); cursor: pointer; font-weight: 500; }
+nav button[aria-selected=true] { background: var(--panel-2); color: var(--fg); border-color: var(--line); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.card h2 { margin: 0; font-family: var(--disp); font-size: 20px; letter-spacing: .02em; }
+.req-list { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field > label, .field > .lbl { font-weight: 600; font-size: 13px; }
+.field .hint { color: var(--muted); font-size: 12px; margin: 0; }
+.star { color: var(--bad); }
+.filebox { display: flex; flex-direction: column; gap: 8px; background: var(--panel-2); border: 1px dashed var(--line); border-radius: 8px; padding: 10px; }
+.filebox input[type=file] { font-size: 13px; max-width: 100%; }
+.filebox .or { color: var(--muted); font-size: 12px; }
+.check { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; }
+.check input { margin-top: 3px; }
+.btn { background: var(--accent); color: #04101f; border: 0; border-radius: 8px; padding: 11px 18px; font-weight: 700; cursor: pointer; font-family: var(--disp); letter-spacing: .04em; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn.ghost { background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); }
+.btn.good { background: var(--good); color: #03140c; }
+.btn.bad { background: var(--bad); color: #fff; }
+.btn.sm { padding: 7px 12px; font-size: 13px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.msg { font-size: 13px; border-radius: 8px; padding: 10px 12px; border: 1px solid var(--line); background: var(--panel-2); }
+.msg.err { border-color: var(--bad); color: var(--bad); }
+.msg.ok { border-color: var(--good); color: var(--good); }
+.pill { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 99px; border: 1px solid var(--line); letter-spacing: .03em; }
+.pill.pending { color: var(--warn); border-color: var(--warn); }
+.pill.approved { color: var(--good); border-color: var(--good); }
+.pill.rejected { color: var(--bad); border-color: var(--bad); }
+.app { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.app h3 { margin: 0; font-size: 16px; font-family: var(--disp); overflow-wrap: anywhere; }
+.kv { display: grid; grid-template-columns: 130px 1fr; gap: 4px 12px; font-size: 13px; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.shots { display: flex; gap: 8px; flex-wrap: wrap; }
+.shots img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+.ai { border-left: 3px solid var(--accent); padding-left: 12px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+.score { font-family: var(--disp); font-size: 22px; font-weight: 700; }
+code.copy { display: block; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 12px; overflow-x: auto; white-space: pre; }
+@media (max-width: 520px) { .kv { grid-template-columns: 1fr; } .kv dt { margin-top: 6px; } }
+@media (prefers-reduced-motion: no-preference) { .card, .app { animation: rise .25s ease-out; } @keyframes rise { from { opacity: .0; transform: translateY(4px); } to { opacity: 1; transform: none; } } }
+</style>
+
+<main>
+  <header>
+    <div class="brand">Kick<span>Arena</span> Staff Desk</div>
+    <div class="lang"><label for="lang" data-k="language">Language</label>
+      <select id="lang"><option value="en">English</option><option value="id">Bahasa Indonesia</option></select></div>
+  </header>
+  <p class="intro" data-k="intro"></p>
+  <section class="titles" aria-label="Staff titles" id="titles"></section>
+  <nav id="tabs" role="tablist"></nav>
+  <section id="view"></section>
+</main>
+
+<script>
+"use strict";
+/* ---------- text (English first, Indonesian second) ---------- */
+const TX = {
+  en: {
+    language: "Language", reasonShort: "Reason",
+    intro: "Apply for a staff role in KickArena. Each role has its own form. An AI assistant reads every application and gives the owner a recommendation, and the owner makes the final decision.",
+    tester: "Tester application", admin: "Admin application", builder: "Builder / Scripter application",
+    status: "My applications", review: "Review desk",
+    roleDev: "Developer", roleAdm: "Admin", roleTst: "Tester", roleBld: "Builder / Scripter",
+    titleNote: "Title shown in chat and above the head",
+    requirements: "Requirements",
+    reqTester: ["Roblox username and user ID", "A video showing at least 10 different bugs", "A list of those bugs", "A clear photo of your face", "A real reason"],
+    reqAdmin: ["Roblox username and user ID", "Screenshot of a WhatsApp chat with an admin or the developer", "A clear photo of your face", "A real reason"],
+    reqBuilder: ["Roblox username and user ID", "A video of your work in Roblox Studio or Studio Lite", "A clear photo of your face", "A real reason"],
+    username: "Roblox username", userid: "Roblox user ID", userid_h: "Numbers only. Open your profile and copy the number from the address.",
+    reasonTester: "Why do you want to be a tester?", reasonAdmin: "Why do you want to be an admin?", reasonBuilder: "Why do you want to be a builder or scripter?",
+    reason_h: "At least 40 characters. Be specific.",
+    face: "Photo of your face", face_h: "A clear photo, JPG or PNG.",
+    bugvideo: "Bug video (10 bugs minimum)", bugvideo_h: "Show each bug clearly. Max 20 MB per file. For longer videos paste a link.",
+    bugs: "List of bugs", bugs_h: "One bug per line, at least 10 lines.",
+    waproof: "WhatsApp chat with an admin or the developer", waproof_h: "A screenshot that shows the chat.",
+    demo: "Video of your work", demo_h: "Roblox Studio or Studio Lite. It can be anything, but it must be clear and tidy.",
+    kind: "I am a", kindB: "Builder", kindS: "Scripter", kindBoth: "Builder and Scripter",
+    portfolio: "Portfolio link (optional)", tools: "Tools you use", exp: "Experience",
+    expAdmin: "Moderation or community experience", expAdmin_h: "Servers or games you moderated, and for how long.",
+    tz: "Time zone", contact: "Discord or WhatsApp (optional)", device: "Main device", dMobile: "Mobile", dPC: "PC", dTablet: "Tablet",
+    hours: "Hours per week you can give", agree: "I confirm that everything above is true and I accept the staff rules.",
+    orLink: "or paste a link", fileMax: "File is bigger than 20 MB. Paste a link instead.",
+    submit: "Send application", resubmit: "Update application", sending: "Sending...",
+    needSignIn: "Sign in to send an application.", noDb: "Applications cannot be saved on this page right now.",
+    need: "Please complete: ", okSent: "Application sent. The owner will review it.",
+    uploadFail: "Upload failed. Paste a link instead, or try a smaller file.",
+    pending: "Pending", approved: "Approved", rejected: "Rejected",
+    noApps: "You have not applied yet.", sent: "Sent",
+    noReview: "Only the owner can see the review desk.", empty: "No applications yet.",
+    aiRun: "AI review", aiAll: "AI review all pending", aiBusy: "Reviewing...", aiFail: "The AI review could not run. Try again.",
+    approve: "Approve", reject: "Reject", score: "AI score", strengths: "Strengths", concerns: "Concerns",
+    vApprove: "Recommends approval", vReview: "Needs a closer look", vReject: "Recommends rejection",
+    addRole: "Add this to KickArenaRoles (script 34):", files: "Files", links: "Open",
+    bugsCount: "Bug lines", reasonLen: "Reason length", loaded: "Loaded", refresh: "Applications",
+  },
+  id: {
+    language: "Bahasa", reasonShort: "Alasan",
+    intro: "Daftar jadi staff KickArena. Setiap role punya form sendiri. AI membaca setiap pendaftaran dan memberi rekomendasi, keputusan akhir tetap di owner.",
+    tester: "Daftar Tester", admin: "Daftar Admin", builder: "Daftar Builder / Scripter",
+    status: "Pendaftaran saya", review: "Meja review",
+    roleDev: "Developer", roleAdm: "Admin", roleTst: "Tester", roleBld: "Builder / Scripter",
+    titleNote: "Title tampil di chat dan di atas kepala",
+    requirements: "Syarat",
+    reqTester: ["Username dan user ID Roblox", "Video yang menunjukkan minimal 10 bug berbeda", "Daftar bug-nya", "Foto wajah yang jelas", "Alasan yang jujur"],
+    reqAdmin: ["Username dan user ID Roblox", "Screenshot chat WhatsApp dengan admin atau developer", "Foto wajah yang jelas", "Alasan yang jujur"],
+    reqBuilder: ["Username dan user ID Roblox", "Video hasil kerjamu di Roblox Studio atau Studio Lite", "Foto wajah yang jelas", "Alasan yang jujur"],
+    username: "Username Roblox", userid: "User ID Roblox", userid_h: "Angka saja. Buka profilmu dan salin angka dari alamatnya.",
+    reasonTester: "Kenapa mau jadi tester?", reasonAdmin: "Kenapa mau jadi admin?", reasonBuilder: "Kenapa mau jadi builder atau scripter?",
+    reason_h: "Minimal 40 karakter. Tulis yang spesifik.",
+    face: "Foto wajah", face_h: "Foto jelas, JPG atau PNG.",
+    bugvideo: "Video bug (minimal 10 bug)", bugvideo_h: "Tunjukkan tiap bug dengan jelas. Maks 20 MB per file. Video panjang tempel link saja.",
+    bugs: "Daftar bug", bugs_h: "Satu bug per baris, minimal 10 baris.",
+    waproof: "Chat WhatsApp dengan admin atau developer", waproof_h: "Screenshot yang menampilkan chat-nya.",
+    demo: "Video hasil kerja", demo_h: "Roblox Studio atau Studio Lite. Bebas apa saja, tapi harus jelas dan rapi.",
+    kind: "Saya seorang", kindB: "Builder", kindS: "Scripter", kindBoth: "Builder dan Scripter",
+    portfolio: "Link portofolio (opsional)", tools: "Tools yang dipakai", exp: "Pengalaman",
+    expAdmin: "Pengalaman moderasi atau komunitas", expAdmin_h: "Server atau game yang pernah kamu moderasi, dan berapa lama.",
+    tz: "Zona waktu", contact: "Discord atau WhatsApp (opsional)", device: "Perangkat utama", dMobile: "HP", dPC: "PC", dTablet: "Tablet",
+    hours: "Jam per minggu yang bisa diberikan", agree: "Saya menyatakan semua data di atas benar dan menerima aturan staff.",
+    orLink: "atau tempel link", fileMax: "File lebih dari 20 MB. Tempel link saja.",
+    submit: "Kirim pendaftaran", resubmit: "Perbarui pendaftaran", sending: "Mengirim...",
+    needSignIn: "Masuk dulu untuk mengirim pendaftaran.", noDb: "Pendaftaran belum bisa disimpan di halaman ini.",
+    need: "Lengkapi dulu: ", okSent: "Pendaftaran terkirim. Owner akan meninjaunya.",
+    uploadFail: "Upload gagal. Tempel link saja, atau coba file lebih kecil.",
+    pending: "Menunggu", approved: "Diterima", rejected: "Ditolak",
+    noApps: "Kamu belum mendaftar.", sent: "Dikirim",
+    noReview: "Hanya owner yang bisa melihat meja review.", empty: "Belum ada pendaftaran.",
+    aiRun: "Review AI", aiAll: "Review AI semua yang menunggu", aiBusy: "Meninjau...", aiFail: "Review AI gagal jalan. Coba lagi.",
+    approve: "Terima", reject: "Tolak", score: "Skor AI", strengths: "Kelebihan", concerns: "Catatan",
+    vApprove: "Disarankan diterima", vReview: "Perlu dilihat lagi", vReject: "Disarankan ditolak",
+    addRole: "Tambahkan ini ke KickArenaRoles (script 34):", files: "File", links: "Buka",
+    bugsCount: "Baris bug", reasonLen: "Panjang alasan", loaded: "Dimuat", refresh: "Pendaftaran",
+  },
+};
+let lang = "en";
+try { lang = localStorage.getItem("ka-lang") || ((navigator.language || "").startsWith("id") ? "id" : "en"); } catch (e) {}
+const t = (k) => (TX[lang] && TX[lang][k]) ?? TX.en[k] ?? k;
+
+/* ---------- tiny DOM helper (text only, never markup) ---------- */
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === "class") el.className = v;
+    else if (k === "k") el.dataset.k = v;
+    else if (k === "ph") el.dataset.ph = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (v === true) el.setAttribute(k, "");
+    else if (v !== false && v != null) el.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c != null) el.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return el;
+}
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-k]").forEach((n) => { if (!n.dataset.dyn) n.textContent = t(n.dataset.k); });
+  document.querySelectorAll("[data-ph]").forEach((n) => { n.placeholder = t(n.dataset.ph); });
+  document.querySelectorAll("[data-list]").forEach((n) => {
+    n.replaceChildren(...t(n.dataset.list).map((x) => h("li", {}, x)));
+  });
+  drawTabs();
+}
+
+/* ---------- forms ---------- */
+const ROLES = {
+  tester: { coll: "tester", reason: "reasonTester", req: "reqTester", tag: "tst", name: "roleTst" },
+  admin: { coll: "admin", reason: "reasonAdmin", req: "reqAdmin", tag: "adm", name: "roleAdm" },
+  builder: { coll: "builder", reason: "reasonBuilder", req: "reqBuilder", tag: "bld", name: "roleBld" },
+};
+const FIELDS = {
+  tester: [
+    ["username", "text", 1], ["userid", "number", 1], ["reason", "textarea", 1], ["bugs", "textarea", 1, "bugs_h"],
+    ["bugvideo", "file", 1, "bugvideo_h", "video/*"], ["face", "file", 1, "face_h", "image/*"],
+    ["device", "select", 1, null, ["dMobile", "dPC", "dTablet"]], ["hours", "number", 0], ["contact", "text", 0], ["agree", "check", 1],
+  ],
+  admin: [
+    ["username", "text", 1], ["userid", "number", 1], ["reason", "textarea", 1], ["expAdmin", "textarea", 1, "expAdmin_h"],
+    ["waproof", "file", 1, "waproof_h", "image/*"], ["face", "file", 1, "face_h", "image/*"],
+    ["tz", "text", 1], ["hours", "number", 0], ["contact", "text", 0], ["agree", "check", 1],
+  ],
+  builder: [
+    ["username", "text", 1], ["userid", "number", 1], ["kind", "select", 1, null, ["kindB", "kindS", "kindBoth"]], ["reason", "textarea", 1],
+    ["demo", "file", 1, "demo_h", "video/*"], ["face", "file", 1, "face_h", "image/*"],
+    ["tools", "text", 1], ["exp", "textarea", 0], ["portfolio", "text", 0], ["contact", "text", 0], ["agree", "check", 1],
+  ],
+};
+const MAX_BYTES = 20 * 1024 * 1024;
+const state = { tab: "tester", uid: null, db: null, assets: null, sample: null, owner: false, mine: {}, apps: { tester: [], admin: [], builder: [] }, decisions: {}, ai: {} };
+
+function buildForm(role) {
+  const cfg = ROLES[role];
+  const files = {};
+  const form = h("form", { class: "card", novalidate: true });
+  form.append(h("h2", { k: role }));
+  form.append(h("div", { class: "field" }, h("div", { class: "lbl", k: "requirements" }), h("ul", { class: "req-list", "data-list": cfg.req })));
+  const status = h("div", { class: "msg", hidden: true, role: "status" });
+  const mine = h("div", { id: "mine-" + role });
+  form.append(mine);
+  for (const [id, type, req, hintKey, extra] of FIELDS[role]) {
+    const fid = role + "-" + id;
+    const labelKey = id === "reason" ? cfg.reason : id;
+    const lab = (for_) => h("label", { for: for_ }, h("span", { k: labelKey }), req && type !== "check" ? h("span", { class: "star" }, " *") : "");
+    let ctl;
+    if (type === "text" || type === "number") ctl = h("input", { id: fid, name: id, type: type === "text" ? "text" : "number", min: type === "number" ? "0" : false, inputmode: type === "number" ? "numeric" : false, autocomplete: "off" });
+    else if (type === "textarea") ctl = h("textarea", { id: fid, name: id });
+    else if (type === "select") ctl = h("select", { id: fid, name: id }, extra.map((k) => h("option", { value: k, k })));
+    else if (type === "check") {
+      ctl = h("input", { id: fid, name: id, type: "checkbox" });
+      form.append(h("label", { class: "check", for: fid }, ctl, h("span", { k: "agree" })));
+      continue;
+    } else if (type === "file") {
+      const input = h("input", { id: fid, name: id, type: "file", accept: extra });
+      const link = h("input", { id: fid + "-link", type: "text", ph: "orLink", autocomplete: "off" });
+      input.addEventListener("change", () => {
+        const f = input.files && input.files[0];
+        if (f && f.size > MAX_BYTES) { input.value = ""; files[id] = null; show(status, "err", t("fileMax")); return; }
+        files[id] = f || null;
+      });
+      form.append(h("div", { class: "field" }, lab(fid), h("div", { class: "filebox" }, input, h("span", { class: "or", k: "orLink" }), link), hintKey ? h("p", { class: "hint", k: hintKey }) : ""));
+      continue;
+    }
+    form.append(h("div", { class: "field" }, lab(fid), ctl, hintKey ? h("p", { class: "hint", k: hintKey }) : (id === "userid" ? h("p", { class: "hint", k: "userid_h" }) : id === "reason" ? h("p", { class: "hint", k: "reason_h" }) : "")));
+  }
+  const btn = h("button", { class: "btn", type: "submit", id: role + "-submit" }, h("span", { k: "submit" }));
+  form.append(h("div", { class: "row" }, btn), status);
+
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    hide(status);
+    if (!state.uid) return show(status, "err", t("needSignIn"));
+    if (!state.db) return show(status, "err", t("noDb"));
+    const v = (id) => (form.elements[id] ? form.elements[id].value.trim() : "");
+    const missing = [];
+    for (const [id, type, req] of FIELDS[role]) {
+      if (!req) continue;
+      if (type === "check") { if (!form.elements[id].checked) missing.push(t(id)); continue; }
+      if (type === "file") { if (!files[id] && !v(id + "-link")) missing.push(t(id)); continue; }
+      if (!v(id)) missing.push(t(id === "reason" ? cfg.reason : id));
+    }
+    if (missing.length) return show(status, "err", t("need") + missing.join(", "));
+    if (!/^\d{1,12}$/.test(v("userid"))) return show(status, "err", t("need") + t("userid"));
+    if (v("reason").length < 40) return show(status, "err", t("need") + t("reason_h"));
+    if (role === "tester") {
+      const n = v("bugs").split("\n").filter((x) => x.trim().length > 2).length;
+      if (n < 10) return show(status, "err", t("need") + t("bugs") + " (" + n + "/10)");
+    }
+    for (const [id, type] of FIELDS[role]) {
+      const l = type === "file" ? v(id + "-link") : "";
+      if (l && !/^https:\/\//i.test(l)) return show(status, "err", t("need") + t(id) + " (https://)");
+    }
+    btn.disabled = true;
+    show(status, "", t("sending"));
+    try {
+      const data = { role, at: Date.now(), lang, uid: state.uid, files: [] };
+      for (const [id, type, , , extra] of FIELDS[role]) {
+        if (type === "text" || type === "textarea" || type === "select") data[id] = v(id);
+        else if (type === "number") data[id] = v(id) === "" ? null : Number(v(id));
+        else if (type === "file") {
+          const link = v(id + "-link");
+          if (files[id]) {
+            if (!state.assets) throw new Error("no-assets");
+            const r = await state.assets.upload(files[id]);
+            data.files.push({ key: id, url: r.url, id: r.id, type: r.contentType, name: files[id].name });
+          } else if (link) data.files.push({ key: id, url: link, type: "link", name: link });
+        }
+      }
+      await state.db.collection(cfg.coll).doc(state.uid).set(data);
+      show(status, "ok", t("okSent"));
+    } catch (e) {
+      show(status, "err", e && e.message === "no-assets" ? t("uploadFail") : (e && e.code === "not_granted" ? t("noDb") : t("uploadFail")));
+    }
+    btn.disabled = false;
+  });
+  return form;
+}
+function show(el, kind, text) { el.hidden = false; el.className = "msg " + kind; el.textContent = text; }
+function hide(el) { el.hidden = true; }
+
+/* ---------- views ---------- */
+function drawTitles() {
+  const wrap = document.getElementById("titles");
+  const items = [["dev", "⚡ DEVELOPER", "roleDev"], ["adm", "ADMIN", "roleAdm"], ["tst", "⚙ TESTER", "roleTst"], ["bld", "🔨 BUILDER", "roleBld"]];
+  wrap.replaceChildren(...items.map(([c, txt, k]) => h("div", { class: "title-tile" }, h("span", { class: "tag " + c }, txt.replace("⚡ ", "")), h("small", { k }))));
+}
+function drawTabs() {
+  const nav = document.getElementById("tabs");
+  const tabs = ["tester", "admin", "builder", "status"].concat(state.owner ? ["review"] : []);
+  nav.replaceChildren(...tabs.map((id) => h("button", { type: "button", role: "tab", "aria-selected": String(state.tab === id), onclick: () => { state.tab = id; drawTabs(); drawView(); } }, t(id))));
+}
+const forms = {};
+function drawView() {
+  const view = document.getElementById("view");
+  if (ROLES[state.tab]) {
+    forms[state.tab] = forms[state.tab] || buildForm(state.tab);
+    view.replaceChildren(forms[state.tab]);
+    applyLangInside(view);
+    paintMine();
+  } else if (state.tab === "status") {
+    view.replaceChildren(statusCard());
+  } else if (state.tab === "review") {
+    view.replaceChildren(reviewCard());
+  }
+}
+function applyLangInside(root) {
+  root.querySelectorAll("[data-k]").forEach((n) => { n.textContent = t(n.dataset.k); });
+  root.querySelectorAll("[data-ph]").forEach((n) => { n.placeholder = t(n.dataset.ph); });
+  root.querySelectorAll("[data-list]").forEach((n) => { n.replaceChildren(...t(n.dataset.list).map((x) => h("li", {}, x))); });
+}
+function pill(status) { return h("span", { class: "pill " + (status || "pending") }, t(status || "pending")); }
+function paintMine() {
+  for (const role of Object.keys(ROLES)) {
+    const box = document.getElementById("mine-" + role);
+    if (!box) continue;
+    const app = state.mine[role];
+    box.replaceChildren();
+    if (app) {
+      const d = state.decisions[state.uid + "_" + role];
+      box.append(h("div", { class: "row" }, pill(d && d.status), h("span", { class: "hint" }, t("sent") + " " + new Date(app.at).toLocaleString())));
+      const b = document.getElementById(role + "-submit");
+      if (b) b.firstChild.textContent = t("resubmit");
+    }
+  }
+}
+function statusCard() {
+  const card = h("div", { class: "card" }, h("h2", { k: "status" }));
+  const roles = Object.keys(ROLES).filter((r) => state.mine[r]);
+  if (!roles.length) card.append(h("p", { class: "intro" }, t("noApps")));
+  for (const r of roles) {
+    const d = state.decisions[state.uid + "_" + r];
+    card.append(h("div", { class: "app" }, h("div", { class: "row" }, h("span", { class: "tag " + ROLES[r].tag }, t(ROLES[r].name).toUpperCase()), pill(d && d.status)), h("small", { class: "hint" }, new Date(state.mine[r].at).toLocaleString())));
+  }
+  return card;
+}
+function reviewCard() {
+  const card = h("div", { class: "card" }, h("h2", { k: "review" }));
+  if (!state.owner) { card.append(h("p", { class: "intro" }, t("noReview"))); return card; }
+  const all = [];
+  for (const r of Object.keys(ROLES)) for (const a of state.apps[r]) all.push(a);
+  all.sort((a, b) => b.data.at - a.data.at);
+  const msg = h("div", { class: "msg", hidden: true });
+  const allBtn = h("button", { class: "btn ghost sm", type: "button", onclick: async () => {
+    allBtn.disabled = true;
+    for (const a of all) { const d = state.decisions[a.key]; if ((!d || !d.status || d.status === "pending") && !state.ai[a.key]) await runAi(a, msg); }
+    allBtn.disabled = false; drawView();
+  } }, t("aiAll"));
+  card.append(h("div", { class: "row" }, allBtn), msg);
+  if (!all.length) card.append(h("p", { class: "intro" }, t("empty")));
+  for (const a of all) card.append(appCard(a, msg));
+  return card;
+}
+function appCard(a, msg) {
+  const d = a.data, dec = state.decisions[a.key] || {}, ai = state.ai[a.key];
+  const kv = h("dl", { class: "kv" });
+  const add = (k, v) => { if (v !== undefined && v !== null && v !== "") kv.append(h("dt", {}, k), h("dd", {}, String(v))); };
+  add("Roblox ID", d.userid); add(t("reasonShort"), d.reason);
+  add(t("bugs"), d.bugs); add(t("expAdmin"), d.expAdmin); add(t("exp"), d.exp); add(t("kind"), d.kind ? t(d.kind) : ""); add(t("tools"), d.tools);
+  add(t("tz"), d.tz); add(t("hours"), d.hours); add(t("device"), d.device ? t(d.device) : ""); add(t("contact"), d.contact);
+  const shots = h("div", { class: "shots" });
+  const links = h("div", { class: "row" });
+  for (const f of d.files || []) {
+    if (f.type && f.type.startsWith("image/") && /^(\/_blob\/|https:)/.test(f.url)) shots.append(h("a", { href: f.url, target: "_blank", rel: "noopener" }, h("img", { src: f.url, alt: f.key })));
+    else if (/^(\/_blob\/|https:)/.test(f.url)) links.append(h("a", { href: f.url, target: "_blank", rel: "noopener" }, t(f.key) + " ↗"));
+  }
+  const body = h("div", { class: "app" },
+    h("div", { class: "row" }, h("h3", {}, d.username || "?"), h("span", { class: "tag " + ROLES[d.role].tag }, t(ROLES[d.role].name).toUpperCase()), pill(dec.status)), kv, shots, links);
+  if (ai) body.append(aiBlock(ai));
+  const aiBtn = h("button", { class: "btn ghost sm", type: "button", onclick: async () => { aiBtn.disabled = true; aiBtn.textContent = t("aiBusy"); await runAi(a, msg); drawView(); } }, t("aiRun"));
+  const ok = h("button", { class: "btn good sm", type: "button", onclick: () => decide(a, "approved") }, t("approve"));
+  const no = h("button", { class: "btn bad sm", type: "button", onclick: () => decide(a, "rejected") }, t("reject"));
+  body.append(h("div", { class: "row" }, aiBtn, ok, no));
+  if (dec.status === "approved") {
+    const roleName = { tester: "Tester", admin: "Admin", builder: "Builder" }[d.role];
+    body.append(h("div", { class: "hint" }, t("addRole")), h("code", { class: "copy" }, `{ role = "${roleName}", ids = { ${d.userid} }, names = { "${String(d.username).replace(/[^\w]/g, "")}" } },`));
+  }
+  return body;
+}
+function aiBlock(ai) {
+  const v = ai.verdict === "approve" ? "vApprove" : ai.verdict === "reject" ? "vReject" : "vReview";
+  const box = h("div", { class: "ai" }, h("div", { class: "row" }, h("span", { class: "score" }, String(ai.score) + "/100"), h("span", { class: "pill" }, t(v))), h("div", {}, ai.summary || ""));
+  if (ai.strengths && ai.strengths.length) box.append(h("div", {}, h("b", {}, t("strengths") + ": "), ai.strengths.join("; ")));
+  if (ai.concerns && ai.concerns.length) box.append(h("div", {}, h("b", {}, t("concerns") + ": "), ai.concerns.join("; ")));
+  return box;
+}
+async function decide(a, status) {
+  try { await state.db.collection("decisions").doc(a.key).set({ status, role: a.data.role, username: a.data.username || "", at: Date.now() }); } catch (e) {}
+}
+async function runAi(a, msg) {
+  if (!state.sample) { show(msg, "err", t("aiFail")); return; }
+  const d = a.data;
+  const bugLines = d.bugs ? String(d.bugs).split("\n").filter((x) => x.trim().length > 2).length : null;
+  const rules = {
+    tester: "Tester: needs a video with at least 10 bugs and a written list of at least 10 real, distinct bugs. Reward clear, specific, reproducible bug descriptions.",
+    admin: "Admin: needs a WhatsApp chat screenshot with an admin or developer, moderation or community experience, maturity and a sincere reason.",
+    builder: "Builder/Scripter: needs a clear, tidy video of real work in Roblox Studio or Studio Lite, listed tools and a sincere reason.",
+  }[d.role];
+  const prompt = "You review staff applications for KickArena, a Roblox kick-fighting game. Judge only from the text and which files were attached (you cannot open the files). Be strict but fair, and do not invent facts.\n" +
+    "Role rules: " + rules + "\n\nApplication JSON:\n" + JSON.stringify({
+      role: d.role, username: d.username, robloxUserId: d.userid, reason: d.reason, reasonLength: String(d.reason || "").length,
+      bugLines, bugs: d.bugs, experience: d.exp || d.expAdmin, kind: d.kind, tools: d.tools, timezone: d.tz, hoursPerWeek: d.hours, device: d.device,
+      attachedFiles: (d.files || []).map((f) => f.key + " (" + (f.type === "link" ? "link" : f.type) + ")"),
+    }) + "\n\nReturn JSON only: {\"score\": integer 0-100, \"verdict\": \"approve\" | \"review\" | \"reject\", \"summary\": one or two sentences, \"strengths\": string[], \"concerns\": string[]}. Write in English.";
+  try {
+    const r = await state.sample.json(prompt, { modelTier: "default", cache: false });
+    if (r && typeof r.score === "number") state.ai[a.key] = { score: Math.round(r.score), verdict: r.verdict, summary: String(r.summary || ""), strengths: (r.strengths || []).map(String).slice(0, 5), concerns: (r.concerns || []).map(String).slice(0, 5) };
+    if (state.ai[a.key]) await state.db.collection("aireviews").doc(a.key).set(state.ai[a.key]);
+  } catch (e) { show(msg, "err", t("aiFail")); }
+}
+
+/* ---------- boot ---------- */
+document.getElementById("lang").value = lang;
+document.getElementById("lang").addEventListener("change", (e) => {
+  lang = e.target.value;
+  try { localStorage.setItem("ka-lang", lang); } catch (x) {}
+  applyLang(); applyLangInside(document.getElementById("view")); drawTitles(); paintMine();
+  if (state.tab === "status" || state.tab === "review") drawView();
+});
+drawTitles(); drawTabs(); drawView(); applyLang(); applyLangInside(document.getElementById("view"));
+
+(async () => {
+  const user = await claude.use("user");
+  state.uid = user ? await user.id() : null;
+  state.owner = user ? ((await user.isOwner()) || (await user.canEdit())) : false;
+  state.db = await claude.use("db");
+  state.assets = await claude.use("assets");
+  state.sample = await claude.use("sample");
+  drawTabs();
+  if (!state.db) { drawView(); return; }
+  const db = state.db;
+  const guard = (fn) => (snap) => { try { fn(snap); } catch (e) {} };
+  if (state.uid) {
+    for (const role of Object.keys(ROLES)) {
+      db.collection(ROLES[role].coll).doc(state.uid).onSnapshot(guard((s) => { state.mine[role] = s.exists ? s.data() : null; paintMine(); }), () => {});
+    }
+  }
+  db.collection("decisions").onSnapshot(guard((snap) => {
+    state.decisions = {};
+    snap.docs.forEach((d) => { state.decisions[d.id] = d.data(); });
+    paintMine(); if (state.tab === "review" || state.tab === "status") drawView();
+  }), () => {});
+  if (state.owner) {
+    db.collection("aireviews").onSnapshot(guard((snap) => {
+      snap.docs.forEach((d) => { state.ai[d.id] = d.data(); });
+      if (state.tab === "review") drawView();
+    }), () => {});
+    for (const role of Object.keys(ROLES)) {
+      db.collection(ROLES[role].coll).onSnapshot(guard((snap) => {
+        state.apps[role] = snap.docs.map((d) => ({ key: d.id + "_" + role, data: d.data() }));
+        if (state.tab === "review") drawView();
+      }), () => {});
+    }
+  }
+  drawView();
+})();
+</script>
+
+</body></html>
