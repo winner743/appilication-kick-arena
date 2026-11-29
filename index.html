@@ -206,7 +206,7 @@ const TX = {
   },
 };
 let lang = "en";
-try { lang = localStorage.getItem("ka-lang") || ((navigator.language || "").startsWith("id") ? "id" : "en"); } catch (e) {}
+try { lang = localStorage.getItem("ka-lang") || "en"; } catch (e) {}
 const t = (k) => (TX[lang] && TX[lang][k]) ?? TX.en[k] ?? k;
 
 /* ---------- tiny DOM helper (text only, never markup) ---------- */
@@ -285,6 +285,149 @@ Object.assign(TX.id, {
   bugvideo_h: "Tunjukkan tiap bug dengan jelas. Maks 8 MB per file. Video panjang tempel link saja.",
 });
 
+Object.assign(TX.en, { stAccepted: "Accepted", stDeclined: "Declined", stPending: "Pending review", stReason: "Reason", stNone: "You have not applied yet.", stCheck: "Decisions are posted by the owner. Check back later.", stSent: "Sent" });
+Object.assign(TX.id, { stAccepted: "Diterima", stDeclined: "Ditolak", stPending: "Menunggu review", stReason: "Alasan", stNone: "Kamu belum mendaftar.", stCheck: "Keputusan diumumkan oleh owner. Cek lagi nanti.", stSent: "Dikirim" });
+
+/* ---------- decisions (status.json in the same folder, edited by the owner) ---------- */
+async function loadDecisions() {
+  try {
+    const r = await fetch("status.json?ts=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return;
+    const j = await r.json();
+    const map = {};
+    for (const a of j.applications || []) map[String(a.userId) + "_" + String(a.role).toLowerCase()] = a;
+    state.decisions = map;
+  } catch (e) {}
+}
+function statusFor(role) {
+  if (!state.acct) return null;
+  const d = state.decisions[state.acct.id + "_" + role];
+  if (d && (d.status === "accepted" || d.status === "declined")) return { status: d.status, reason: d.reason || "" };
+  if (store.get("ka-last-" + role)) return { status: "pending", reason: "" };
+  return null;
+}
+function statusBox(role) {
+  const st = statusFor(role);
+  if (!st) return null;
+  const label = st.status === "accepted" ? "stAccepted" : st.status === "declined" ? "stDeclined" : "stPending";
+  const cls = st.status === "accepted" ? "approved" : st.status === "declined" ? "rejected" : "pending";
+  const box = h("div", { class: "app" }, h("div", { class: "row" }, h("span", { class: "pill " + cls }, t(label))));
+  if (st.reason) box.append(h("div", {}, h("b", {}, t("stReason") + ": "), st.reason));
+  else if (st.status === "pending") box.append(h("small", { class: "hint" }, t("stCheck")));
+  return box;
+}
+function statusCard() {
+  const card = h("div", { class: "card" }, h("h2", {}, t("status")));
+  let any = false;
+  for (const role of ["tester", "admin", "builder"]) {
+    const b = statusBox(role);
+    if (!b) continue;
+    any = true;
+    card.append(h("div", { class: "field" }, h("span", { class: "tag " + ROLES[role].tag }, t(ROLES[role].name).toUpperCase()), b));
+  }
+  if (!any) card.append(h("p", { class: "intro" }, t("stNone")));
+  return card;
+}
+
+Object.assign(TX.en, { team: "Team", teamIntro: "Our staff. Every accepted member shows their role next to their name.", teamEmpty: "No staff yet." });
+Object.assign(TX.id, { team: "Tim", teamIntro: "Staff kami. Setiap anggota yang diterima tampil dengan role di samping namanya.", teamEmpty: "Belum ada staff." });
+const FIXED_STAFF = [{ userId: 8469510776, name: "winnertupiq52", roleKey: "dev" }];
+const TAGS = { dev: ["DEVELOPER", "dev"], admin: ["ADMIN", "adm"], tester: ["\u2699 TESTER", "tst"], builder: ["\uD83D\uDD28 BUILDER", "bld"] };
+function roster() {
+  const list = FIXED_STAFF.map((x) => ({ id: x.userId, name: x.name, roleKey: x.roleKey }));
+  for (const d of Object.values(state.decisions)) {
+    const rk = String(d.role).toLowerCase();
+    if (d.status !== "accepted" || !TAGS[rk]) continue;
+    if (list.some((x) => x.id === d.userId && x.roleKey === rk)) continue;
+    list.push({ id: d.userId, name: d.name || "ID " + d.userId, roleKey: rk });
+  }
+  return list;
+}
+function roleTags(id) {
+  return roster().filter((x) => x.id === id).map((x) => h("span", { class: "tag " + TAGS[x.roleKey][1] }, TAGS[x.roleKey][0]));
+}
+function teamCard() {
+  const card = h("div", { class: "card" }, h("h2", {}, t("team")), h("p", { class: "intro" }, t("teamIntro")));
+  const list = roster();
+  if (!list.length) card.append(h("p", { class: "intro" }, t("teamEmpty")));
+  for (const x of list) card.append(h("div", { class: "app" }, h("div", { class: "row" }, h("h3", {}, x.name), h("span", { class: "tag " + TAGS[x.roleKey][1] }, TAGS[x.roleKey][0]))));
+  return card;
+}
+
+Object.assign(TX.en, { review: "Review desk" });
+Object.assign(TX.id, { review: "Meja review" });
+const OWNER_ID = 8469510776;
+const REPO = "winner743/appilication-kick-arena";
+const b64u = (o) => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+let incoming = null;
+try {
+  const rp = new URLSearchParams(location.search).get("r");
+  if (rp) incoming = JSON.parse(decodeURIComponent(escape(atob(rp.replace(/-/g, "+").replace(/_/g, "/")))));
+} catch (e) { incoming = null; }
+const utf8b64 = (str) => btoa(String.fromCharCode(...new TextEncoder().encode(str)));
+const b64utf8 = (b) => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\n/g, "")), (c) => c.charCodeAt(0)));
+async function gh(method, body) {
+  const token = store.get("ka-gh");
+  const r = await fetch("https://api.github.com/repos/" + REPO + "/contents/status.json", {
+    method, headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json" }, body: body ? JSON.stringify(body) : undefined,
+  });
+  return r;
+}
+async function saveDecision(change) { // change(list) returns the new list
+  for (let tries = 0; tries < 2; tries++) {
+    const g = await gh("GET");
+    let sha, list = [];
+    if (g.status === 200) { const j = await g.json(); sha = j.sha; try { list = JSON.parse(b64utf8(j.content)).applications || []; } catch (e) { list = []; } }
+    else if (g.status !== 404) throw new Error("GitHub " + g.status);
+    list = change(list);
+    const body = { message: "Update staff decisions", content: utf8b64(JSON.stringify({ applications: list }, null, 2)) };
+    if (sha) body.sha = sha;
+    const p = await gh("PUT", body);
+    if (p.ok) return list;
+    if (p.status !== 409 && p.status !== 422) throw new Error("GitHub " + p.status);
+  }
+  throw new Error("GitHub conflict");
+}
+function reviewCard() {
+  const card = h("div", { class: "card" }, h("h2", {}, "Review desk"));
+  const info = h("div", { class: "msg", hidden: true });
+  if (!store.get("ka-gh")) {
+    const tok = h("input", { id: "rv-token", type: "text", placeholder: "Paste your GitHub token", autocomplete: "off" });
+    card.append(h("p", { class: "intro" }, "One time setup: paste your GitHub token so decisions can be saved. It stays only in this browser."), h("div", { class: "field" }, h("label", { for: "rv-token" }, "GitHub token"), tok),
+      h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: () => { const v = tok.value.trim(); if (v.length < 20) return show(info, "err", "That does not look like a token."); store.set("ka-gh", v); drawView(); } }, "Save token")), info);
+    return card;
+  }
+  let list = Object.values(state.decisions);
+  const listBox = h("div", { class: "field" });
+  const apply = async (fn, okText) => {
+    show(info, "", "Saving...");
+    try { list = await saveDecision(fn); show(info, "ok", okText + " The applicant sees it in about a minute."); drawList(); }
+    catch (e) { show(info, "err", "Could not save (" + e.message + "). Check the token and try again."); }
+  };
+  function drawList() {
+    listBox.replaceChildren(...list.map((e) => h("div", { class: "app" },
+      h("div", { class: "row" }, h("b", {}, (e.name || "ID " + e.userId)), h("span", { class: "tag " + (TAGS[String(e.role).toLowerCase()] || ["", "tst"])[1] }, String(e.role).toUpperCase()), h("span", { class: "pill " + (e.status === "accepted" ? "approved" : "rejected") }, e.status === "accepted" ? "Accepted" : "Declined")),
+      e.reason ? h("div", {}, e.reason) : "",
+      h("button", { class: "btn ghost sm", type: "button", onclick: () => apply((l) => l.filter((x) => !(x.userId === e.userId && x.role === e.role)), "Removed.") }, "Remove"))));
+  }
+  const setStatus = (cur, status, reason) => apply((l) => l.filter((x) => !(x.userId === cur.userId && String(x.role).toLowerCase() === cur.role)).concat([{ userId: cur.userId, name: cur.name, role: cur.role, status, reason }]), (status === "accepted" ? "Accepted " : "Declined ") + (cur.name || cur.userId) + ".");
+  if (incoming && incoming.userId && TAGS[String(incoming.role).toLowerCase()]) {
+    const cur = { userId: Number(incoming.userId), name: String(incoming.name || ""), role: String(incoming.role).toLowerCase() };
+    const reason = h("textarea", { id: "rv-reason", hidden: true, placeholder: "Type the reason. The applicant will see it." });
+    const send = h("button", { class: "btn bad", type: "button", hidden: true, onclick: () => { if (!reason.value.trim()) return show(info, "err", "Write a reason first."); setStatus(cur, "declined", reason.value.trim()); } }, "Send decline");
+    card.append(h("div", { class: "app" }, h("div", { class: "row" }, h("h3", {}, cur.name || "ID " + cur.userId), h("span", { class: "tag " + TAGS[cur.role][1] }, TAGS[cur.role][0])),
+      h("a", { href: "https://www.roblox.com/users/" + cur.userId + "/profile", target: "_blank", rel: "noopener" }, "Open Roblox profile"),
+      h("div", { class: "row" },
+        h("button", { class: "btn good", type: "button", onclick: () => setStatus(cur, "accepted", "") }, "Accept"),
+        h("button", { class: "btn bad", type: "button", onclick: () => setStatus(cur, "declined", "") }, "Decline"),
+        h("button", { class: "btn bad", type: "button", onclick: () => { reason.hidden = false; send.hidden = false; reason.focus(); } }, "Decline with reason")),
+      reason, send));
+  } else card.append(h("p", { class: "intro" }, "Tap the Review link inside a Discord application to decide on it here."));
+  card.append(info, h("h2", {}, "Decisions"), listBox, h("div", { class: "row" }, h("button", { class: "btn ghost sm", type: "button", onclick: () => { store.del("ka-gh"); drawView(); } }, "Remove token")));
+  drawList();
+  return card;
+}
+
 /* ---------- settings ---------- */
 const CFG = {
   WEBHOOK_URL: "https://discord.com/api/webhooks/1576391597765951798/Ro5U2Mt2hWUXAT59GxKj-gRqEo2bf-7vlT5G_0_L4coL-6zPGvupTU7FdqSYK019yN5g", // the owner's private Discord channel webhook
@@ -293,7 +436,7 @@ const CFG = {
 };
 const MAX_BYTES = 8 * 1024 * 1024;
 const COOLDOWN_MS = 5 * 60 * 1000;
-const state = { tab: "tester", acct: null, pending: null };
+const state = { tab: "tester", acct: null, pending: null, decisions: {} };
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
@@ -414,6 +557,8 @@ function buildForm(role) {
   const files = {};
   const form = h("form", { class: "card", novalidate: true });
   form.append(h("h2", { k: role }));
+  const sb = statusBox(role);
+  if (sb) form.append(sb);
   form.append(h("div", { class: "field" }, h("div", { class: "lbl", k: "requirements" }), h("ul", { class: "req-list", "data-list": cfg.req })));
   for (const [id, type, req, hintKey, extra] of FIELDS[role]) {
     const fid = role + "-" + id;
@@ -487,6 +632,7 @@ function buildForm(role) {
       add("Role", t(cfg.name), true);
       add("Roblox", A.name + " (" + A.id + ")", true);
       add("Profile", "https://www.roblox.com/users/" + A.id + "/profile");
+      add("Review (owner only)", location.origin + location.pathname + "?r=" + b64u({ userId: A.id, name: A.name, role }));
       for (const [id, type] of FIELDS[role]) {
         if (id === "username" || id === "userid" || id === "reason" || type === "check") continue;
         if (type === "file") {
@@ -502,6 +648,7 @@ function buildForm(role) {
       const r = await fetch(CFG.WEBHOOK_URL + (CFG.WEBHOOK_URL.includes("?") ? "&" : "?") + "wait=true", { method: "POST", body: fd });
       if (!r.ok) throw new Error("send");
       store.set("ka-last-" + role, Date.now());
+      store.set("ka-sent-" + role, Date.now());
       show(status, "ok", t("okSent"));
     } catch (e) { show(status, "err", t("sendFail")); }
     btn.disabled = false;
@@ -517,7 +664,7 @@ function drawTitles() {
 function drawTabs() {
   const nav = document.getElementById("tabs");
   if (!state.acct) { nav.replaceChildren(); return; }
-  nav.replaceChildren(...["tester", "admin", "builder"].map((id) => h("button", { type: "button", role: "tab", "aria-selected": String(state.tab === id), onclick: () => { state.tab = id; drawTabs(); drawView(); } }, t(id))));
+  nav.replaceChildren(...["tester", "admin", "builder", "status", "team"].concat(state.acct.id === OWNER_ID ? ["review"] : []).map((id) => h("button", { type: "button", role: "tab", "aria-selected": String(state.tab === id), onclick: () => { state.tab = id; drawTabs(); drawView(); } }, t(id))));
 }
 function applyLangInside(root) {
   root.querySelectorAll("[data-k]").forEach((n) => { n.textContent = t(n.dataset.k); });
@@ -529,15 +676,18 @@ function drawAcct() {
   if (!state.acct) { box.replaceChildren(); return; }
   const A = state.acct;
   const out = h("button", { class: "btn ghost sm", type: "button", onclick: () => { store.del("ka-acct"); state.acct = null; for (const k in FORM_CACHE) delete FORM_CACHE[k]; start(); } }, t("logout"));
-  box.replaceChildren(h("div", { class: "chip" }, A.img ? h("img", { src: A.img, alt: "" }) : "", h("div", {}, h("b", {}, A.name), h("small", {}, " ID " + A.id)), out));
+  box.replaceChildren(h("div", { class: "chip" }, A.img ? h("img", { src: A.img, alt: "" }) : "", h("div", {}, h("b", {}, A.name), h("small", {}, " ID " + A.id), ...roleTags(A.id)), out));
 }
 function drawView() {
   const view = document.getElementById("view");
   if (!state.acct) view.replaceChildren(loginCard());
-  else { FORM_CACHE[state.tab] = FORM_CACHE[state.tab] || buildForm(state.tab); view.replaceChildren(FORM_CACHE[state.tab]); }
+  else if (state.tab === "status") view.replaceChildren(statusCard());
+  else if (state.tab === "team") view.replaceChildren(teamCard());
+  else if (state.tab === "review" && state.acct.id === OWNER_ID) view.replaceChildren(reviewCard());
+  else { delete FORM_CACHE[state.tab]; FORM_CACHE[state.tab] = buildForm(state.tab); view.replaceChildren(FORM_CACHE[state.tab]); }
   applyLangInside(view);
 }
-function start() { drawTitles(); drawAcct(); drawTabs(); drawView(); applyLangInside(document.body); }
+function start() { if (incoming && state.acct && state.acct.id === OWNER_ID) state.tab = "review"; loadDecisions().then(() => { if (state.acct) drawView(); }); drawTitles(); drawAcct(); drawTabs(); drawView(); applyLangInside(document.body); }
 
 document.getElementById("lang").value = lang;
 document.getElementById("lang").addEventListener("change", (e) => {
