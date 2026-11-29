@@ -304,21 +304,46 @@ const show = (el, kind, text) => { el.hidden = false; el.className = "msg " + ki
 const hide = (el) => { el.hidden = true; };
 
 /* ---------- Roblox connect ---------- */
+let lastErr = "";
+async function tryFetch(url, opts) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 7000);
+  try {
+    const r = await fetch(url, Object.assign({ signal: ctl.signal }, opts || {}));
+    if (!r.ok) { lastErr = "HTTP " + r.status; return null; }
+    return await r.json();
+  } catch (e) { lastErr = String(e && e.name === "AbortError" ? "timeout" : (e && e.message) || e); return null; }
+  finally { clearTimeout(timer); }
+}
+/* Roblox blocks direct browser calls, so each request tries a few routes in order. */
+async function rbxGet(host, path) {
+  const real = "https://" + host + ".roblox.com" + path;
+  const routes = [
+    "https://" + host + ".roproxy.com" + path,
+    real,
+    "https://corsproxy.io/?url=" + encodeURIComponent(real),
+    "https://api.allorigins.win/raw?url=" + encodeURIComponent(real),
+  ];
+  for (const u of routes) { const j = await tryFetch(u); if (j) return j; }
+  throw new Error("net");
+}
 async function rbxLookup(name) {
-  const r = await fetch(CFG.USERS + "/v1/usernames/users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ usernames: [name], excludeBannedUsers: true }) });
-  if (!r.ok) throw new Error("net");
-  const j = await r.json();
-  return j.data && j.data[0] ? j.data[0] : null;
+  const body = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ usernames: [name], excludeBannedUsers: true }) };
+  for (const u of ["https://users.roproxy.com/v1/usernames/users", "https://users.roblox.com/v1/usernames/users"]) {
+    const j = await tryFetch(u, body);
+    if (j) return j.data && j.data[0] ? j.data[0] : null;
+  }
+  const j = await rbxGet("users", "/v1/users/search?keyword=" + encodeURIComponent(name) + "&limit=10");
+  const hit = (j.data || []).find((x) => String(x.name).toLowerCase() === name.toLowerCase());
+  return hit ? { id: hit.id, name: hit.name, displayName: hit.displayName } : null;
 }
 async function rbxDescription(id) {
-  const r = await fetch(CFG.USERS + "/v1/users/" + id);
-  if (!r.ok) throw new Error("net");
-  return (await r.json()).description || "";
+  const j = await rbxGet("users", "/v1/users/" + id);
+  return j.description || "";
 }
 async function rbxHeadshot(id) {
   try {
-    const r = await fetch(CFG.THUMBS + "/v1/users/avatar-headshot?userIds=" + id + "&size=150x150&format=Png&isCircular=false");
-    const j = await r.json();
+    const j = await rbxGet("thumbnails", "/v1/users/avatar-headshot?userIds=" + id + "&size=150x150&format=Png&isCircular=false");
     return j.data && j.data[0] && j.data[0].imageUrl && /^https:\/\//.test(j.data[0].imageUrl) ? j.data[0].imageUrl : "";
   } catch (e) { return ""; }
 }
@@ -352,7 +377,7 @@ function loginCard() {
         state.acct = { id: p.id, name: p.name, display: p.display, img: await rbxHeadshot(p.id) };
         store.set("ka-acct", state.acct); store.del("ka-pending"); state.pending = null;
         start();
-      } catch (e) { show(msg, "err", t("netFail")); verify.disabled = false; }
+      } catch (e) { show(msg, "err", t("netFail") + " (" + lastErr + ")"); verify.disabled = false; }
     });
     step2.replaceChildren(
       h("div", { class: "lbl", k: "step2" }),
@@ -374,7 +399,7 @@ function loginCard() {
         store.set("ka-pending", state.pending);
         hide(msg); draw2();
       }
-    } catch (e) { show(msg, "err", t("netFail")); }
+    } catch (e) { show(msg, "err", t("netFail") + " (" + lastErr + ")"); }
     find.disabled = false;
   });
   state.pending = store.get("ka-pending");
