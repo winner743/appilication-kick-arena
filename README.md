@@ -1,3 +1,3 @@
-# Appilication kick Arena
+# Appilication kick arena
 
 Hosted on GitHub Pages.
