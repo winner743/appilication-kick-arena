@@ -108,6 +108,17 @@ code.copy { display: block; background: var(--bg); border: 1px solid var(--line)
 .chip small { color: var(--muted); }
 code.codebig { font-family: var(--disp); font-size: 22px; letter-spacing: .12em; padding: 10px 14px; display: inline-block; }
 input[readonly] { opacity: .75; cursor: not-allowed; }
+
+[hidden] { display: none !important; }
+.kgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 8px; }
+.kopt { text-align: left; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.kopt b { font-size: 13px; }
+.kopt small { color: var(--muted); font-size: 11px; }
+.kopt[aria-pressed=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 14px rgba(61,155,255,.35); }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.seg button { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; cursor: pointer; font-weight: 600; }
+.seg button[aria-pressed=true] { border-color: var(--accent); background: rgba(61,155,255,.16); }
+.codebox { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: clamp(15px, 4.4vw, 22px); letter-spacing: .04em; text-align: center; word-break: break-all; background: #050507; color: #fff; border: 1px solid #3d9bff; border-radius: 12px; padding: 16px 12px; box-shadow: 0 0 18px rgba(61,155,255,.35); user-select: all; }
 </style>
 </head>
 <body>
@@ -131,9 +142,9 @@ const TX = {
   en: {
     language: "Language", reasonShort: "Reason",
     intro: "Apply for a staff role in KickArena. Each role has its own form. An AI assistant reads every application and gives the owner a recommendation, and the owner makes the final decision.",
-    tester: "Tester application", admin: "Admin application", builder: "Builder / Scripter application",
+    tester: "Tester application", admin: "Staff application", builder: "Builder / Scripter application",
     status: "My applications", review: "Review desk",
-    roleDev: "Developer", roleAdm: "Admin", roleTst: "Tester", roleBld: "Builder / Scripter",
+    roleDev: "Developer", roleAdm: "Staff", roleTst: "Tester", roleBld: "Builder / Scripter",
     titleNote: "Title shown in chat and above the head",
     requirements: "Requirements",
     reqTester: ["Roblox username and user ID", "A video showing at least 10 different bugs", "A list of those bugs", "A clear photo of your face", "A real reason"],
@@ -169,9 +180,9 @@ const TX = {
   id: {
     language: "Bahasa", reasonShort: "Alasan",
     intro: "Daftar jadi staff KickArena. Setiap role punya form sendiri. AI membaca setiap pendaftaran dan memberi rekomendasi, keputusan akhir tetap di owner.",
-    tester: "Daftar Tester", admin: "Daftar Admin", builder: "Daftar Builder / Scripter",
+    tester: "Daftar Tester", admin: "Daftar Staff", builder: "Daftar Builder / Scripter",
     status: "Pendaftaran saya", review: "Meja review",
-    roleDev: "Developer", roleAdm: "Admin", roleTst: "Tester", roleBld: "Builder / Scripter",
+    roleDev: "Developer", roleAdm: "Staff", roleTst: "Tester", roleBld: "Builder / Scripter",
     titleNote: "Title tampil di chat dan di atas kepala",
     requirements: "Syarat",
     reqTester: ["Username dan user ID Roblox", "Video yang menunjukkan minimal 10 bug berbeda", "Daftar bug-nya", "Foto wajah yang jelas", "Alasan yang jujur"],
@@ -332,7 +343,7 @@ function statusCard() {
 Object.assign(TX.en, { team: "Team", teamIntro: "Our staff. Every accepted member shows their role next to their name.", teamEmpty: "No staff yet." });
 Object.assign(TX.id, { team: "Tim", teamIntro: "Staff kami. Setiap anggota yang diterima tampil dengan role di samping namanya.", teamEmpty: "Belum ada staff." });
 const FIXED_STAFF = [{ userId: 8469510776, name: "winnertupiq52", roleKey: "dev" }];
-const TAGS = { dev: ["DEVELOPER", "dev"], admin: ["ADMIN", "adm"], tester: ["\u2699 TESTER", "tst"], builder: ["\uD83D\uDD28 BUILDER", "bld"] };
+const TAGS = { dev: ["DEVELOPER", "dev"], admin: ["\uD83D\uDEE1 STAFF", "adm"], tester: ["\u2699 TESTER", "tst"], builder: ["\uD83D\uDD28 BUILDER", "bld"] };
 function roster() {
   const list = FIXED_STAFF.map((x) => ({ id: x.userId, name: x.name, roleKey: x.roleKey }));
   for (const d of Object.values(state.decisions)) {
@@ -657,14 +668,164 @@ function buildForm(role) {
 }
 
 /* ---------- views ---------- */
+
+/* ---------- Codes (Developer and Staff only) ---------- */
+Object.assign(TX.en, {
+  codes: "Codes", codesIntro: "Make redeem codes for KickArena. Players enter them in the game's Codes menu. Every code works for one account only, and a code can be used by at most 2 players.",
+  cdReward: "Reward", cdKick: "A kick", cdKicks: "Kicks", cdPick: "Pick a kick", cdAmount: "Amount of Kicks", cdInf: "Infinite", cdExpiry: "Expires", cdUses: "Max uses", cdMake: "Generate code", cdCopy: "Copy", cdCopied: "Copied!",
+  cdBadge: "Unlocks it permanently", cdReq: "Gives {n} Kicks to equip it", cdActive: "Codes you made", cdNone: "No codes yet.", cdNever: "Never expires", cdExpired: "Expired", cdDelete: "Delete", cdHidden: "Code hidden (made on another device)", cdNeedToken: "One time setup: paste your GitHub token so codes can be sent to the game. It stays only in this browser.", cdRestricted: "Only the Developer and Staff can open this page.",
+});
+Object.assign(TX.id, {
+  codes: "Kode", codesIntro: "Buat kode redeem untuk KickArena. Pemain memasukkannya di menu Codes dalam game. Satu kode hanya bisa dipakai sekali per akun, dan maksimal 2 pemain.",
+  cdReward: "Hadiah", cdKick: "Sebuah kick", cdKicks: "Kicks", cdPick: "Pilih kick", cdAmount: "Jumlah Kicks", cdInf: "Tak terbatas", cdExpiry: "Kedaluwarsa", cdUses: "Maks pemakaian", cdMake: "Buat kode", cdCopy: "Salin", cdCopied: "Tersalin!",
+  cdBadge: "Terbuka permanen", cdReq: "Memberi {n} Kicks untuk memakainya", cdActive: "Kode yang kamu buat", cdNone: "Belum ada kode.", cdNever: "Tidak kedaluwarsa", cdExpired: "Kedaluwarsa", cdDelete: "Hapus", cdHidden: "Kode disembunyikan (dibuat di perangkat lain)", cdNeedToken: "Setup sekali: tempel token GitHub supaya kode bisa dikirim ke game. Hanya tersimpan di browser ini.", cdRestricted: "Halaman ini hanya untuk Developer dan Staff.",
+});
+// Every kick in KickArena that a code can give. "u" = a badge kick (the code unlocks it), a number = the kick is bought with Kicks (the code gives that many).
+const KICK_LIST = [
+  ["FrostFire", "Frost Fire Kick", "u"], ["Dizzy", "Dizzy Kick", "u"], ["Crazy", "Crazy Kick", "u"], ["Plasma", "Plasma Kick", "u"], ["Error", "Error Kick", "u"], ["Joris", "Joris Kick", "u"],
+  ["Lightning", "Lightning Kick", "u"], ["Gold", "Gold Stone Kick", "u"], ["Tycoon", "Master Tycoon Kick", "u"], ["SixPack", "Six Pack Kick", "u"], ["Mirror", "Mirror Kick", "u"], ["Painting", "Painting Kick", "u"],
+  ["Stone", "Stone Kick", 30], ["Beach", "Beach Kick", 84], ["Ice", "Ice Kick", 130], ["Fire", "Fire Kick", 160], ["Wind", "Wind Kick", 453], ["Devil", "666 Kick", 666], ["Smile", "Smile Kick", 1000],
+  ["Wood", "Wood Kick", 2000], ["Pencil", "Pencil Kick", 3000], ["Robber", "Robber Kick", 4000], ["God", "God's Kick", 100000],
+];
+const CD_EXPIRY = [["1 hour", 3600], ["6 hours", 21600], ["1 day", 86400], ["7 days", 604800], ["30 days", 2592000], ["Never", 0]];
+const canCodes = () => !!state.acct && (state.acct.id === OWNER_ID || roster().some((x) => x.id === state.acct.id && (x.roleKey === "dev" || x.roleKey === "admin")));
+function makeCode() {
+  const d = new Uint32Array(9), l = new Uint32Array(11);
+  crypto.getRandomValues(d); crypto.getRandomValues(l);
+  return "KA_CD-" + Array.from(d, (n) => n % 10).join("") + Array.from(l, (n) => String.fromCharCode(65 + (n % 26))).join("");
+}
+async function sha256hex(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function ghCodes(method, body) {
+  return fetch("https://api.github.com/repos/" + REPO + "/contents/codes.json", {
+    method, headers: { Authorization: "Bearer " + store.get("ka-gh"), Accept: "application/vnd.github+json" }, body: body ? JSON.stringify(body) : undefined,
+  });
+}
+async function saveCodes(change) { // change(list) returns the new list
+  for (let tries = 0; tries < 3; tries++) {
+    const g = await ghCodes("GET");
+    let sha, list = [];
+    if (g.status === 200) { const j = await g.json(); sha = j.sha; try { list = JSON.parse(b64utf8(j.content)).codes || []; } catch (e) { list = []; } }
+    else if (g.status === 401 || g.status === 403) throw new Error("the token was refused");
+    else if (g.status !== 404) throw new Error("GitHub " + g.status);
+    const now = Math.floor(Date.now() / 1000);
+    list = change(list).filter((c) => !c.e || c.e > now - 7 * 86400);
+    const body = { message: "Update codes", content: utf8b64(JSON.stringify({ codes: list }, null, 2)) };
+    if (sha) body.sha = sha;
+    const p = await ghCodes("PUT", body);
+    if (p.ok) return list;
+    if (p.status !== 409 && p.status !== 422) throw new Error("GitHub " + p.status);
+  }
+  throw new Error("GitHub conflict");
+}
+function codeText(c) {
+  const k = KICK_LIST.find((x) => x[0] === c.v);
+  return c.t === "kick" ? (k ? k[1] : c.v) : c.v < 0 ? "Infinite Kicks" : Number(c.v).toLocaleString("en-US") + " Kicks";
+}
+function codesCard() {
+  const card = h("div", { class: "card" }, h("h2", {}, t("codes")));
+  if (!canCodes()) { card.append(h("p", { class: "intro" }, t("cdRestricted"))); return card; }
+  const info = h("div", { class: "msg", hidden: true });
+  if (!store.get("ka-gh")) {
+    const tok = h("input", { id: "cd-token", type: "text", placeholder: "GitHub token", autocomplete: "off" });
+    card.append(h("p", { class: "intro" }, t("cdNeedToken")), h("div", { class: "field" }, h("label", { for: "cd-token" }, "GitHub token"), tok),
+      h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: () => { const v = tok.value.trim(); if (v.length < 20) return show(info, "err", "That does not look like a token."); store.set("ka-gh", v); drawView(); } }, "Save token")), info);
+    return card;
+  }
+  const form = { mode: "kick", kick: "", amount: "1000", inf: false, expiry: "7 days", uses: 2 };
+  const kickBox = h("div", { class: "field" });
+  const amountBox = h("div", { class: "field" });
+  const result = h("div", { class: "field", hidden: true });
+  const listBox = h("div", { class: "field" });
+  const modeBtns = {};
+  const draw = () => {
+    for (const k in modeBtns) modeBtns[k].setAttribute("aria-pressed", String(form.mode === k));
+    kickBox.hidden = form.mode !== "kick"; amountBox.hidden = form.mode !== "kicks";
+  };
+  const seg = h("div", { class: "seg" }, ...[["kick", "cdKick"], ["kicks", "cdKicks"]].map(([k, label]) => (modeBtns[k] = h("button", { type: "button", onclick: () => { form.mode = k; draw(); } }, t(label)))));
+  const kbtns = KICK_LIST.map(([key, name, how]) => {
+    const b = h("button", { class: "kopt", type: "button", "aria-pressed": "false", onclick: () => { form.kick = key; kbtns.forEach((x) => x.setAttribute("aria-pressed", String(x === b))); } },
+      h("b", {}, name), h("small", {}, how === "u" ? t("cdBadge") : t("cdReq").replace("{n}", how.toLocaleString("en-US"))));
+    return b;
+  });
+  kickBox.append(h("span", { class: "lbl" }, t("cdPick") + " (" + KICK_LIST.length + ")"), h("div", { class: "kgrid" }, ...kbtns));
+  const amount = h("input", { id: "cd-amount", type: "number", min: "1", step: "1", value: "1000" });
+  amount.addEventListener("input", () => { form.amount = amount.value; form.inf = false; infBtn.setAttribute("aria-pressed", "false"); });
+  const infBtn = h("button", { type: "button", "aria-pressed": "false", onclick: () => { form.inf = !form.inf; infBtn.setAttribute("aria-pressed", String(form.inf)); } }, "∞ " + t("cdInf"));
+  amountBox.append(h("label", { for: "cd-amount" }, t("cdAmount")), amount,
+    h("div", { class: "seg" }, ...[100, 500, 1000, 10000, 100000].map((n) => h("button", { type: "button", onclick: () => { amount.value = n; form.amount = String(n); form.inf = false; infBtn.setAttribute("aria-pressed", "false"); } }, n.toLocaleString("en-US"))), infBtn));
+  const expSel = h("select", { id: "cd-exp" }, ...CD_EXPIRY.map(([k]) => h("option", { value: k, selected: k === form.expiry }, k)));
+  expSel.addEventListener("change", () => { form.expiry = expSel.value; });
+  const useSel = h("select", { id: "cd-uses" }, h("option", { value: "1" }, "1"), h("option", { value: "2", selected: true }, "2"));
+  useSel.addEventListener("change", () => { form.uses = Number(useSel.value); });
+  const mine = () => store.get("ka-mycodes") || [];
+  async function drawList(list) {
+    const known = mine();
+    const now = Math.floor(Date.now() / 1000);
+    listBox.replaceChildren(h("span", { class: "lbl" }, t("cdActive")));
+    if (!list.length) listBox.append(h("p", { class: "hint" }, t("cdNone")));
+    for (const c of list) {
+      const mineCode = known.find((m) => m.h === c.h);
+      const state_ = c.e && c.e <= now ? t("cdExpired") : c.e ? new Date(c.e * 1000).toLocaleString() : t("cdNever");
+      listBox.append(h("div", { class: "app" },
+        h("div", { class: "row" }, h("b", {}, codeText(c)), h("span", { class: "pill " + (c.e && c.e <= now ? "rejected" : "approved") }, state_), h("small", {}, t("cdUses") + ": " + c.u)),
+        mineCode ? h("div", { class: "codebox" }, mineCode.code) : h("small", { class: "hint" }, t("cdHidden")),
+        h("button", { class: "btn ghost sm", type: "button", onclick: async () => {
+          show(info, "", "Saving...");
+          try { const l = await saveCodes((x) => x.filter((y) => y.h !== c.h)); store.set("ka-mycodes", mine().filter((m) => m.h !== c.h)); show(info, "ok", "Deleted."); drawList(l); }
+          catch (e) { show(info, "err", "Could not save (" + e.message + ")."); }
+        } }, t("cdDelete"))));
+    }
+  }
+  const make = h("button", { class: "btn", type: "button", onclick: async () => {
+    let entry;
+    if (form.mode === "kick") {
+      if (!form.kick) return show(info, "err", t("cdPick") + ".");
+      entry = { t: "kick", v: form.kick };
+    } else {
+      const n = form.inf ? -1 : Math.floor(Number(form.amount));
+      if (!form.inf && (!Number.isFinite(n) || n < 1 || n > 1e11)) return show(info, "err", "Enter an amount from 1 to 100,000,000,000, or choose Infinite.");
+      entry = { t: "kicks", v: n };
+    }
+    const secs = CD_EXPIRY.find((x) => x[0] === form.expiry)[1];
+    const code = makeCode();
+    entry.h = await sha256hex(code);
+    entry.e = secs ? Math.floor(Date.now() / 1000) + secs : 0;
+    entry.u = Math.min(2, Math.max(1, form.uses));
+    entry.b = state.acct.name;
+    show(info, "", "Sending to the game...");
+    make.disabled = true;
+    try {
+      const list = await saveCodes((l) => l.concat([entry]));
+      store.set("ka-mycodes", mine().concat([{ code, h: entry.h }]).slice(-60));
+      result.hidden = false;
+      const copy = h("button", { class: "btn", type: "button", onclick: async () => { try { await navigator.clipboard.writeText(code); } catch (e) { const r = document.createRange(); r.selectNodeContents(box); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand("copy"); } copy.textContent = t("cdCopied"); setTimeout(() => { copy.textContent = t("cdCopy"); }, 1600); } }, t("cdCopy"));
+      const box = h("div", { class: "codebox" }, code);
+      result.replaceChildren(box, h("div", { class: "row" }, copy), h("small", { class: "hint" }, codeText(entry) + " • " + t("cdUses") + " " + entry.u + " • " + (entry.e ? new Date(entry.e * 1000).toLocaleString() : t("cdNever"))));
+      show(info, "ok", "Ready. The game picks it up within about 2 minutes.");
+      drawList(list);
+    } catch (e) { show(info, "err", "Could not save (" + e.message + "). Check the token and try again."); }
+    make.disabled = false;
+  } }, t("cdMake"));
+  card.append(h("p", { class: "intro" }, t("codesIntro")), h("div", { class: "field" }, h("span", { class: "lbl" }, t("cdReward")), seg), kickBox, amountBox,
+    h("div", { class: "row" }, h("div", { class: "field" }, h("label", { for: "cd-exp" }, t("cdExpiry")), expSel), h("div", { class: "field" }, h("label", { for: "cd-uses" }, t("cdUses")), useSel)),
+    make, info, result, listBox,
+    h("div", { class: "row" }, h("button", { class: "btn ghost sm", type: "button", onclick: () => { store.del("ka-gh"); drawView(); } }, "Remove token")));
+  draw();
+  ghCodes("GET").then(async (g) => { if (g.status === 200) { const j = await g.json(); try { drawList(JSON.parse(b64utf8(j.content)).codes || []); } catch (e) { drawList([]); } } else drawList([]); }).catch(() => drawList([]));
+  return card;
+}
+
 function drawTitles() {
-  const items = [["dev", "DEVELOPER", "roleDev"], ["adm", "ADMIN", "roleAdm"], ["tst", "⚙ TESTER", "roleTst"], ["bld", "🔨 BUILDER", "roleBld"]];
+  const items = [["dev", "DEVELOPER", "roleDev"], ["adm", "\uD83D\uDEE1 STAFF", "roleAdm"], ["tst", "⚙ TESTER", "roleTst"], ["bld", "🔨 BUILDER", "roleBld"]];
   document.getElementById("titles").replaceChildren(...items.map(([c, txt, k]) => h("div", { class: "title-tile" }, h("span", { class: "tag " + c }, txt), h("small", { k }))));
 }
 function drawTabs() {
   const nav = document.getElementById("tabs");
   if (!state.acct) { nav.replaceChildren(); return; }
-  nav.replaceChildren(...["tester", "admin", "builder", "status", "team"].concat(state.acct.id === OWNER_ID ? ["review"] : []).map((id) => h("button", { type: "button", role: "tab", "aria-selected": String(state.tab === id), onclick: () => { state.tab = id; drawTabs(); drawView(); } }, t(id))));
+  nav.replaceChildren(...["tester", "admin", "builder", "status", "team"].concat(canCodes() ? ["codes"] : []).concat(state.acct.id === OWNER_ID ? ["review"] : []).map((id) => h("button", { type: "button", role: "tab", "aria-selected": String(state.tab === id), onclick: () => { state.tab = id; drawTabs(); drawView(); } }, t(id))));
 }
 function applyLangInside(root) {
   root.querySelectorAll("[data-k]").forEach((n) => { n.textContent = t(n.dataset.k); });
@@ -683,11 +844,12 @@ function drawView() {
   if (!state.acct) view.replaceChildren(loginCard());
   else if (state.tab === "status") view.replaceChildren(statusCard());
   else if (state.tab === "team") view.replaceChildren(teamCard());
+  else if (state.tab === "codes") view.replaceChildren(codesCard());
   else if (state.tab === "review" && state.acct.id === OWNER_ID) view.replaceChildren(reviewCard());
   else { delete FORM_CACHE[state.tab]; FORM_CACHE[state.tab] = buildForm(state.tab); view.replaceChildren(FORM_CACHE[state.tab]); }
   applyLangInside(view);
 }
-function start() { if (incoming && state.acct && state.acct.id === OWNER_ID) state.tab = "review"; loadDecisions().then(() => { if (state.acct) drawView(); }); drawTitles(); drawAcct(); drawTabs(); drawView(); applyLangInside(document.body); }
+function start() { if (incoming && state.acct && state.acct.id === OWNER_ID) state.tab = "review"; loadDecisions().then(() => { if (state.acct) { drawTabs(); drawView(); } }); drawTitles(); drawAcct(); drawTabs(); drawView(); applyLangInside(document.body); }
 
 document.getElementById("lang").value = lang;
 document.getElementById("lang").addEventListener("change", (e) => {
@@ -702,3 +864,4 @@ start();
 </script>
 </body>
 </html>
+
