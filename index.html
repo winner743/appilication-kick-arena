@@ -818,6 +818,116 @@ function codesCard() {
   return card;
 }
 
+
+/* ---------- Friends: add Roblox friends, earn "Friend of ..." roles ---------- */
+Object.assign(TX.en, {
+  friends: "Friends", frIntro: "Search a Roblox username or user ID, open their profile and send a friend request. When you are friends on Roblox with the Developer, Staff, a Tester or a Builder, press Check to earn the matching Friend role.",
+  frSearch: "Username or user ID", frFind: "Search", frOpen: "Open on Roblox", frSave: "Save to my list", frSaved: "Saved", frCheck: "Check my friendships", frChecking: "Checking your Roblox friends...",
+  frMine: "My list", frNone: "Nobody saved yet.", frRoles: "Your Friend roles", frNoRoles: "No Friend role yet. Become friends with a Developer, Staff, Tester or Builder on Roblox, then press Check.", frFriend: "Friends", frNot: "Not friends yet",
+  frNotFound: "No Roblox user found.", frErr: "Could not read your Roblox friends. Make sure your friends list is public, then try again.", frOf: "FRIEND OF", frNew: "New Friend role earned: ",
+});
+Object.assign(TX.id, {
+  friends: "Teman", frIntro: "Cari username atau user ID Roblox, buka profilnya dan kirim permintaan pertemanan. Kalau sudah berteman di Roblox dengan Developer, Staff, Tester atau Builder, tekan Cek untuk mendapat role Friend yang sesuai.",
+  frSearch: "Username atau user ID", frFind: "Cari", frOpen: "Buka di Roblox", frSave: "Simpan ke daftarku", frSaved: "Tersimpan", frCheck: "Cek pertemanan saya", frChecking: "Mengecek teman Roblox kamu...",
+  frMine: "Daftarku", frNone: "Belum ada yang disimpan.", frRoles: "Role Friend kamu", frNoRoles: "Belum ada role Friend. Berteman dulu dengan Developer, Staff, Tester atau Builder di Roblox, lalu tekan Cek.", frFriend: "Berteman", frNot: "Belum berteman",
+  frNotFound: "Pengguna Roblox tidak ditemukan.", frErr: "Tidak bisa membaca teman Roblox kamu. Pastikan daftar teman tidak privat, lalu coba lagi.", frOf: "TEMAN DARI", frNew: "Role Friend baru: ",
+});
+const frKey = () => "ka-friends-" + state.acct.id;
+async function rbxById(id) {
+  const j = await rbxGet("users", "/v1/users/" + id);
+  return j && j.id ? { id: j.id, name: j.name, displayName: j.displayName } : null;
+}
+async function myFriendIds() {
+  const ids = new Set();
+  const j = await rbxGet("friends", "/v1/users/" + state.acct.id + "/friends");
+  for (const f of j.data || []) ids.add(f.id);
+  return ids;
+}
+function friendRoleTag(rk, name) {
+  const tg = TAGS[rk];
+  return h("span", { class: "tag " + tg[1], title: name || "" }, t("frOf") + " " + tg[0].replace(/^[^A-Z]+/, ""));
+}
+async function announceFriendRoles(fresh) {
+  if (!fresh.length || !CFG.WEBHOOK_URL) return;
+  const lines = fresh.map((x) => "**" + state.acct.name + "** is now **Friend of " + TAGS[x.roleKey][0].replace(/^[^A-Z]+/, "") + "** (" + x.name + ")").join("\n");
+  try { await fetch(CFG.WEBHOOK_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: "KickArena Friends", embeds: [{ title: "New Friend role", description: lines, color: 4037631, url: "https://www.roblox.com/users/" + state.acct.id + "/profile" }] }) }); } catch (e) { /* the role still shows on the site */ }
+}
+function friendsCard() {
+  const card = h("div", { class: "card" }, h("h2", {}, t("friends")), h("p", { class: "intro" }, t("frIntro")));
+  const info = h("div", { class: "msg", hidden: true });
+  const resultBox = h("div", { class: "field" });
+  const listBox = h("div", { class: "field" });
+  const rolesBox = h("div", { class: "field" });
+  let friendSet = null;
+  const mine = () => store.get(frKey()) || [];
+  const roleOfId = (id) => roster().filter((m) => m.id === id);
+  function drawRoles() {
+    rolesBox.replaceChildren(h("span", { class: "lbl" }, t("frRoles")));
+    if (!friendSet) { rolesBox.append(h("p", { class: "hint" }, t("frNoRoles"))); return; }
+    const earned = roster().filter((m) => m.id !== state.acct.id && friendSet.has(m.id));
+    if (!earned.length) { rolesBox.append(h("p", { class: "hint" }, t("frNoRoles"))); return; }
+    const seen = new Set();
+    const wrap = h("div", { class: "row" });
+    for (const m of earned) { if (seen.has(m.roleKey)) continue; seen.add(m.roleKey); wrap.append(friendRoleTag(m.roleKey, m.name)); }
+    rolesBox.append(wrap, h("small", { class: "hint" }, earned.map((m) => m.name).join(", ")));
+  }
+  function personRow(u, saved) {
+    const img = h("img", { alt: "", width: "44", height: "44", style: "border-radius:10px;background:#222" });
+    rbxHeadshot(u.id).then((src) => { if (src) img.src = src; });
+    const tags = h("div", { class: "row" }, ...roleOfId(u.id).map((m) => h("span", { class: "tag " + TAGS[m.roleKey][1] }, TAGS[m.roleKey][0])));
+    const status = h("small", { class: "hint" }, friendSet ? (friendSet.has(u.id) ? t("frFriend") : t("frNot")) : "");
+    const row = h("div", { class: "app" }, h("div", { class: "row" }, img, h("div", {}, h("b", {}, u.displayName && u.displayName !== u.name ? u.displayName + " (@" + u.name + ")" : u.name), h("div", {}, "ID " + u.id))), tags, status,
+      h("div", { class: "row" }, h("a", { class: "btn ghost sm", href: "https://www.roblox.com/users/" + u.id + "/profile", target: "_blank", rel: "noopener noreferrer" }, t("frOpen"))));
+    if (!saved) {
+      const done = mine().some((x) => x.id === u.id);
+      const b = h("button", { class: "btn sm", type: "button", disabled: done, onclick: () => { store.set(frKey(), mine().concat([{ id: u.id, name: u.name, displayName: u.displayName }]).slice(-80)); b.disabled = true; b.textContent = t("frSaved"); drawList(); } }, done ? t("frSaved") : t("frSave"));
+      row.lastChild.append(b);
+    } else {
+      row.lastChild.append(h("button", { class: "btn ghost sm", type: "button", onclick: () => { store.set(frKey(), mine().filter((x) => x.id !== u.id)); drawList(); } }, "✕"));
+    }
+    return row;
+  }
+  function drawList() {
+    listBox.replaceChildren(h("span", { class: "lbl" }, t("frMine")));
+    const list = mine();
+    if (!list.length) listBox.append(h("p", { class: "hint" }, t("frNone")));
+    for (const u of list) listBox.append(personRow(u, true));
+  }
+  const input = h("input", { id: "fr-q", type: "text", placeholder: t("frSearch"), autocomplete: "off", maxlength: "40" });
+  async function find() {
+    const q = input.value.trim().replace(/^@/, "");
+    if (!q) return;
+    show(info, "", "...");
+    resultBox.replaceChildren();
+    try {
+      const u = /^\d{1,12}$/.test(q) ? await rbxById(q) : await rbxLookup(q);
+      if (!u) return show(info, "err", t("frNotFound"));
+      hide(info);
+      resultBox.append(personRow({ id: Number(u.id), name: u.name, displayName: u.displayName }, false));
+    } catch (e) { show(info, "err", t("frNotFound") + " (" + (lastErr || e.message) + ")"); }
+  }
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") find(); });
+  async function check() {
+    show(info, "", t("frChecking"));
+    try {
+      friendSet = await myFriendIds();
+      hide(info);
+      const known = store.get("ka-friend-roles") || [];
+      const fresh = roster().filter((m) => m.id !== state.acct.id && friendSet.has(m.id) && !known.includes(state.acct.id + ":" + m.id + ":" + m.roleKey));
+      if (fresh.length) {
+        store.set("ka-friend-roles", known.concat(fresh.map((m) => state.acct.id + ":" + m.id + ":" + m.roleKey)));
+        show(info, "ok", t("frNew") + fresh.map((m) => t("frOf") + " " + TAGS[m.roleKey][0].replace(/^[^A-Z]+/, "")).join(", "));
+        announceFriendRoles(fresh);
+      }
+      drawRoles(); drawList();
+    } catch (e) { show(info, "err", t("frErr")); }
+  }
+  card.append(h("div", { class: "field" }, h("label", { for: "fr-q" }, t("frSearch")), input, h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: find }, t("frFind")))), resultBox,
+    rolesBox, h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: check }, t("frCheck"))), info, listBox);
+  drawRoles(); drawList();
+  return card;
+}
+
 function drawTitles() {
   const items = [["dev", "DEVELOPER", "roleDev"], ["adm", "\uD83D\uDEE1 STAFF", "roleAdm"], ["tst", "⚙ TESTER", "roleTst"], ["bld", "🔨 BUILDER", "roleBld"]];
   document.getElementById("titles").replaceChildren(...items.map(([c, txt, k]) => h("div", { class: "title-tile" }, h("span", { class: "tag " + c }, txt), h("small", { k }))));
@@ -825,7 +935,7 @@ function drawTitles() {
 function drawTabs() {
   const nav = document.getElementById("tabs");
   if (!state.acct) { nav.replaceChildren(); return; }
-  nav.replaceChildren(...["tester", "admin", "builder", "status", "team"].concat(canCodes() ? ["codes"] : []).concat(state.acct.id === OWNER_ID ? ["review"] : []).map((id) => h("button", { type: "button", role: "tab", "aria-selected": String(state.tab === id), onclick: () => { state.tab = id; drawTabs(); drawView(); } }, t(id))));
+  nav.replaceChildren(...["tester", "admin", "builder", "status", "team", "friends"].concat(canCodes() ? ["codes"] : []).concat(state.acct.id === OWNER_ID ? ["review"] : []).map((id) => h("button", { type: "button", role: "tab", "aria-selected": String(state.tab === id), onclick: () => { state.tab = id; drawTabs(); drawView(); } }, t(id))));
 }
 function applyLangInside(root) {
   root.querySelectorAll("[data-k]").forEach((n) => { n.textContent = t(n.dataset.k); });
@@ -844,6 +954,7 @@ function drawView() {
   if (!state.acct) view.replaceChildren(loginCard());
   else if (state.tab === "status") view.replaceChildren(statusCard());
   else if (state.tab === "team") view.replaceChildren(teamCard());
+  else if (state.tab === "friends") view.replaceChildren(friendsCard());
   else if (state.tab === "codes") view.replaceChildren(codesCard());
   else if (state.tab === "review" && state.acct.id === OWNER_ID) view.replaceChildren(reviewCard());
   else { delete FORM_CACHE[state.tab]; FORM_CACHE[state.tab] = buildForm(state.tab); view.replaceChildren(FORM_CACHE[state.tab]); }
