@@ -580,11 +580,13 @@ function profileBox(p, onCode, msg, once) {
   const counts = h("div", { class: "hint" });
   const desc = h("div", { class: "codebox", style: "text-align:left;font-size:13px;letter-spacing:0;white-space:pre-wrap;user-select:text" });
   const live = h("small", { class: "hint" }, "\u25CF " + t("pfLive"));
-  const box = h("div", { class: "app" }, h("div", { class: "row" }, img, h("div", {}, title, h("div", {}, "ID " + p.id), meta, counts)), h("span", { class: "lbl" }, t("pfAbout")), desc, live);
+  const refreshBtn = h("button", { class: "btn ghost sm", type: "button", onclick: () => { live.textContent = "\u25CF " + t("pfChecking"); again = true; refresh(false); } }, t("pfRefresh"));
+  const box = h("div", { class: "app" }, h("div", { class: "row" }, img, h("div", {}, title, h("div", {}, "ID " + p.id), meta, counts)), h("span", { class: "lbl" }, t("pfAbout")), desc, h("div", { class: "row" }, live, once ? "" : refreshBtn));
   let lastDesc = null, lastImg = "", round = 0, stopped = false;
-  let busy = false;
+  let busy = false, again = false;
   async function refresh(first) {
-    if (stopped || busy) return;
+    if (stopped) return;
+    if (busy) { again = true; return; }
     busy = true;
     try {
       const [u, av] = await Promise.all([rbxGetFresh("users", "/v1/users/" + p.id, p.code ? (x) => String(x.description || "").includes(p.code) : null, 3000), rbxAvatar(p.id)]);
@@ -601,11 +603,11 @@ function profileBox(p, onCode, msg, once) {
       round++;
       if (p.code && d.includes(p.code)) { stopped = true; live.textContent = t("pfFound"); onCode(); }
     } catch (e) { live.textContent = "\u25CF " + t("pfLive") + " (" + t("netFail") + ")"; }
-    finally { busy = false; }
+    finally { busy = false; if (again && !stopped) { again = false; refresh(false); } }
   }
   refresh(true);
   if (once) return box;
-  const timer = setInterval(() => { if (stopped || !box.isConnected) { clearInterval(timer); return; } refresh(false); }, 6000);
+  const timer = setInterval(() => { if (stopped || !box.isConnected) { clearInterval(timer); return; } refresh(false); }, 4000);
   return box;
 }
 
@@ -1039,7 +1041,7 @@ Object.assign(TX.en, {
   pfTitle: "Your profile", pfPhoto: "Profile picture", pfChoose: "Choose a photo", pfReset: "Use Roblox picture", pfNick: "Display name", pfSaveNick: "Save name", pfSavedOk: "Saved.",
   pfRename: "Your Roblox username changed to @{n}. Use the new name when you add friends.", pfNameHint: "Others find you by your current Roblox username (@{n}). If you change it on Roblox, this page updates by itself and friends must use the new name.",
   secTitle: "Account security", bkTitle: "Backup code", bkIntro: "A backup code logs you in if you lose access to your Roblox profile. It works for 30 days. Keep it private.", bkMake: "Create backup code", bkUntil: "Valid until", bkEnter: "Backup code", bkLogin: "Log in", bkBad: "That backup code is not valid.", bkOld: "That backup code has expired. Create a new one.",
-  emTitle: "Email", emIntro: "Link your email. We send a 6 digit code to your inbox, enter it here to verify.", emPh: "you@gmail.com", emSend: "Send code", emSent: "Confirmation email sent. Open it in your inbox and tap the link.", emDone: "Email verified:", emOff: "Email sending is not set up yet. The owner can switch it on in a few minutes (see Setup below).", emBad: "Enter a valid email address.", emFail: "The email could not be sent. Try again in a moment.", emNone: "No verified email is linked to that address on this device.", otpSent: "We sent a 6 digit code to {e}. It works for 15 minutes.", otpEnter: "Enter the code", otpVerify: "Verify code", otpResend: "Resend code", otpWait: "Resend in {s}s", otpBad: "That code is not right.", otpExpired: "That code expired. Press Resend.", otpMany: "Too many tries. Press Resend for a new code.", emMissing: "Still missing:", emLoginBtn: "Send code", emLoginSent: "Login link sent. Open it from your inbox on any device.", emVerified: "Email verified. You are all set.", emLinkBad: "That link is not valid or has expired.",
+  emTitle: "Email", emIntro: "Link your email. We send a 6 digit code to your inbox, enter it here to verify.", emPh: "you@gmail.com", emSend: "Send code", emSent: "Confirmation email sent. Open it in your inbox and tap the link.", emDone: "Email verified:", emOff: "Email sending is not set up yet. The owner can switch it on in a few minutes (see Setup below).", emBad: "Enter a valid email address.", emFail: "The email could not be sent. Try again in a moment.", emNone: "No verified email is linked to that address on this device.", pfRefresh: "Refresh now", pfChecking: "Checking your profile...", resetVerify: "Reset verification", rvConfirm: "Confirm reset", rvCancel: "Cancel", outAsk: "Log out of this account?", outConfirm: "Confirm log out", changeAcct: "Change account", otpSent: "We sent a 6 digit code to {e}. It works for 15 minutes.", otpEnter: "Enter the code", otpVerify: "Verify code", otpResend: "Resend code", otpWait: "Resend in {s}s", otpBad: "That code is not right.", otpExpired: "That code expired. Press Resend.", otpMany: "Too many tries. Press Resend for a new code.", emMissing: "Still missing:", emLoginBtn: "Send code", emLoginSent: "Login link sent. Open it from your inbox on any device.", emVerified: "Email verified. You are all set.", emLinkBad: "That link is not valid or has expired.",
   totpTitle: "Authenticator app", totpIntro: "Add a second step with an authenticator app (Google Authenticator, Microsoft Authenticator, Aegis...). Codes never time out for you: the page accepts the previous, current and next codes.", totpStart: "Set up authenticator", totpSecret: "Secret key", totpOpen: "Open in authenticator app", totpConfirm: "Enter the 6 digit code", totpOn: "Authenticator is ON", totpEnable: "Turn on", totpDisable: "Turn off", totpBad: "That code is not right. Try the newest one.", totpAsk: "Two-step check", totpAskIntro: "Enter the 6 digit code from your authenticator app.", totpCancel: "Cancel",
   setupTitle: "Email setup (owner)", setupBody: "1) Make a free account at emailjs.com and connect your Gmail. 2) Create a template with the variables {{to_email}}, {{name}} and {{link}}. 3) Paste Service ID, Template ID and Public Key into CFG.EMAILJS at the top of this page's code.",
 });
@@ -1048,7 +1050,7 @@ Object.assign(TX.id, {
   pfTitle: "Profilmu", pfPhoto: "Foto profil", pfChoose: "Pilih foto", pfReset: "Pakai foto Roblox", pfNick: "Nama tampilan", pfSaveNick: "Simpan nama", pfSavedOk: "Tersimpan.",
   pfRename: "Username Robloxmu berubah jadi @{n}. Pakai nama baru saat add friend.", pfNameHint: "Orang lain mencarimu lewat username Roblox saat ini (@{n}). Kalau kamu menggantinya di Roblox, halaman ini ikut berubah sendiri dan teman harus memakai nama baru.",
   secTitle: "Keamanan akun", bkTitle: "Kode cadangan", bkIntro: "Kode cadangan membuatmu bisa masuk kalau kehilangan akses ke profil Roblox. Berlaku 30 hari. Jaga kerahasiaannya.", bkMake: "Buat kode cadangan", bkUntil: "Berlaku sampai", bkEnter: "Kode cadangan", bkLogin: "Masuk", bkBad: "Kode cadangan tidak valid.", bkOld: "Kode cadangan sudah kedaluwarsa. Buat yang baru.",
-  emTitle: "Email", emIntro: "Hubungkan emailmu. Kami kirim kode 6 digit ke inbox, masukkan di sini untuk verifikasi.", emPh: "kamu@gmail.com", emSend: "Kirim kode", emSent: "Email konfirmasi terkirim. Buka di inbox dan tekan link-nya.", emDone: "Email terverifikasi:", emOff: "Pengiriman email belum diatur. Owner bisa menyalakannya dalam beberapa menit (lihat Setup di bawah).", emBad: "Masukkan alamat email yang benar.", emFail: "Email gagal dikirim. Coba lagi sebentar.", emNone: "Tidak ada email terverifikasi dengan alamat itu di perangkat ini.", otpSent: "Kami mengirim kode 6 digit ke {e}. Berlaku 15 menit.", otpEnter: "Masukkan kode", otpVerify: "Verifikasi kode", otpResend: "Kirim ulang kode", otpWait: "Kirim ulang dalam {s} dtk", otpBad: "Kode salah.", otpExpired: "Kode kedaluwarsa. Tekan Kirim ulang.", otpMany: "Terlalu banyak percobaan. Tekan Kirim ulang untuk kode baru.", emMissing: "Masih kurang:", emLoginBtn: "Kirim kode", emLoginSent: "Link masuk terkirim. Buka dari inbox di perangkat mana pun.", emVerified: "Email terverifikasi. Selesai.", emLinkBad: "Link tidak valid atau sudah kedaluwarsa.",
+  emTitle: "Email", emIntro: "Hubungkan emailmu. Kami kirim kode 6 digit ke inbox, masukkan di sini untuk verifikasi.", emPh: "kamu@gmail.com", emSend: "Kirim kode", emSent: "Email konfirmasi terkirim. Buka di inbox dan tekan link-nya.", emDone: "Email terverifikasi:", emOff: "Pengiriman email belum diatur. Owner bisa menyalakannya dalam beberapa menit (lihat Setup di bawah).", emBad: "Masukkan alamat email yang benar.", emFail: "Email gagal dikirim. Coba lagi sebentar.", emNone: "Tidak ada email terverifikasi dengan alamat itu di perangkat ini.", pfRefresh: "Segarkan sekarang", pfChecking: "Memeriksa profilmu...", resetVerify: "Reset verifikasi", rvConfirm: "Konfirmasi reset", rvCancel: "Batal", outAsk: "Keluar dari akun ini?", outConfirm: "Konfirmasi keluar", changeAcct: "Ganti akun", otpSent: "Kami mengirim kode 6 digit ke {e}. Berlaku 15 menit.", otpEnter: "Masukkan kode", otpVerify: "Verifikasi kode", otpResend: "Kirim ulang kode", otpWait: "Kirim ulang dalam {s} dtk", otpBad: "Kode salah.", otpExpired: "Kode kedaluwarsa. Tekan Kirim ulang.", otpMany: "Terlalu banyak percobaan. Tekan Kirim ulang untuk kode baru.", emMissing: "Masih kurang:", emLoginBtn: "Kirim kode", emLoginSent: "Link masuk terkirim. Buka dari inbox di perangkat mana pun.", emVerified: "Email terverifikasi. Selesai.", emLinkBad: "Link tidak valid atau sudah kedaluwarsa.",
   totpTitle: "Aplikasi autentikasi", totpIntro: "Tambah langkah kedua dengan aplikasi autentikasi (Google Authenticator, Microsoft Authenticator, Aegis...). Kode tidak akan kedaluwarsa untukmu: halaman menerima kode sebelumnya, sekarang, dan berikutnya.", totpStart: "Atur autentikator", totpSecret: "Kunci rahasia", totpOpen: "Buka di aplikasi autentikasi", totpConfirm: "Masukkan 6 digit kode", totpOn: "Autentikator AKTIF", totpEnable: "Aktifkan", totpDisable: "Matikan", totpBad: "Kode salah. Coba kode terbaru.", totpAsk: "Pengecekan dua langkah", totpAskIntro: "Masukkan 6 digit kode dari aplikasi autentikasimu.", totpCancel: "Batal",
   setupTitle: "Setup email (owner)", setupBody: "1) Buat akun gratis di emailjs.com dan hubungkan Gmail. 2) Buat template dengan variabel {{to_email}}, {{name}}, dan {{link}}. 3) Tempel Service ID, Template ID, dan Public Key ke CFG.EMAILJS di bagian atas kode halaman ini.",
 });
@@ -1185,17 +1187,23 @@ function profileCard() {
   const em = store.get("ka-email-" + A.id);
   const emMsg = h("div", { class: "msg", hidden: true });
   const emOtp = h("div", { class: "field" });
-  const emInput = h("input", { id: "pf-email", type: "email", placeholder: t("emPh"), autocomplete: "email", value: em ? em.email : "" });
-  sec.append(h("div", { class: "field" }, h("b", {}, t("emTitle")), h("p", { class: "hint" }, t("emIntro")),
-    em && em.verified ? h("div", { class: "msg ok" }, t("emDone") + " " + em.email) : "",
-    emInput, h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: async () => {
+  const emBox = h("div", { class: "field" }, h("b", {}, t("emTitle")));
+  if (em && em.verified) {
+    const ask = h("div", { class: "field" });
+    emBox.append(h("div", { class: "msg ok" }, t("emDone") + " " + em.email), ask, h("div", { class: "row" }, h("button", { class: "btn ghost", type: "button", onclick: () => {
+      ask.replaceChildren(h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: () => { store.del("ka-email-" + A.id); drawView(); } }, t("rvConfirm")), h("button", { class: "btn ghost", type: "button", onclick: () => ask.replaceChildren() }, t("rvCancel"))));
+    } }, t("resetVerify"))));
+  } else {
+    const emInput = h("input", { id: "pf-email", type: "email", placeholder: t("emPh"), autocomplete: "email", value: em ? em.email : "" });
+    emBox.append(h("p", { class: "hint" }, t("emIntro")), emInput, h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: async () => {
       const v = emInput.value.trim();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return show(emMsg, "err", t("emBad"));
       if (!emailReady()) return show(emMsg, "err", t("emOff") + " (" + t("emMissing") + " " + emailMissing() + ")");
       hide(emMsg);
-      emOtp.replaceChildren(otpBox(v, A.name, () => { store.set("ka-email-" + A.id, { email: v, verified: true, name: A.name }); show(emMsg, "ok", t("emDone") + " " + v); emOtp.replaceChildren(); }));
-    } }, t("emSend"))), emMsg, emOtp,
-    ));
+      emOtp.replaceChildren(otpBox(v, A.name, () => { store.set("ka-email-" + A.id, { email: v, verified: true, name: A.name }); drawView(); }));
+    } }, t("emSend"))), emMsg, emOtp);
+  }
+  sec.append(emBox);
   /* authenticator */
   const tt = store.get("ka-totp-" + A.id);
   const tpBox = h("div", { class: "field" });
@@ -1203,10 +1211,13 @@ function profileCard() {
     const cur = store.get("ka-totp-" + A.id);
     const m = h("div", { class: "msg", hidden: true });
     if (cur && cur.on) {
-      const code = h("input", { type: "text", inputmode: "numeric", maxlength: "6", placeholder: "000000", autocomplete: "one-time-code" });
-      tpBox.replaceChildren(h("div", { class: "msg ok" }, t("totpOn")), code, h("div", { class: "row" }, h("button", { class: "btn ghost", type: "button", onclick: async () => {
-        if (await totpOk(cur.secret, code.value)) { store.del("ka-totp-" + A.id); drawTotp(); } else show(m, "err", t("totpBad"));
-      } }, t("totpDisable"))), m);
+      const ask = h("div", { class: "field" });
+      tpBox.replaceChildren(h("div", { class: "msg ok" }, t("totpOn")), ask, h("div", { class: "row" }, h("button", { class: "btn ghost", type: "button", onclick: () => {
+        const code = h("input", { type: "text", inputmode: "numeric", maxlength: "6", placeholder: "000000", autocomplete: "one-time-code" });
+        const go = async () => { if (await totpOk(cur.secret, code.value)) { store.del("ka-totp-" + A.id); drawTotp(); } else show(m, "err", t("totpBad")); };
+        code.addEventListener("input", () => { if (/^\d{6}$/.test(code.value)) go(); });
+        ask.replaceChildren(h("label", {}, t("totpConfirm")), code, h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: go }, t("rvConfirm")), h("button", { class: "btn ghost", type: "button", onclick: () => ask.replaceChildren() }, t("rvCancel"))), m);
+      } }, t("resetVerify"))));
       return;
     }
     tpBox.replaceChildren(h("button", { class: "btn", type: "button", onclick: () => {
@@ -1220,7 +1231,7 @@ function profileCard() {
     } }, t("totpStart")));
   };
   drawTotp();
-  sec.append(h("div", { class: "field" }, h("b", {}, t("totpTitle")), h("p", { class: "hint" }, t("totpIntro")), tpBox));
+  sec.append(h("div", { class: "field" }, h("b", {}, t("totpTitle")), store.get("ka-totp-" + A.id) ? "" : h("p", { class: "hint" }, t("totpIntro")), tpBox));
   card.append(sec);
   return card;
 }
@@ -1328,10 +1339,16 @@ function drawAcct() {
   const box = document.getElementById("acct");
   if (!state.acct) { box.replaceChildren(); return; }
   const A = state.acct;
-  const out = h("button", { class: "btn ghost sm", type: "button", onclick: () => { store.del("ka-acct"); state.acct = null; for (const k in FORM_CACHE) delete FORM_CACHE[k]; start(); } }, t("logout"));
+  const leave = (fresh) => { store.del("ka-acct"); if (fresh) store.del("ka-pending"); state.acct = null; state.askOut = false; for (const k in FORM_CACHE) delete FORM_CACHE[k]; start(); };
   const P = store.get(profKey(A.id)) || {};
   const pic = P.photo || A.img;
-  box.replaceChildren(h("div", { class: "chip" }, pic ? h("img", { src: pic, alt: "" }) : "", h("div", {}, h("b", {}, P.nick || A.name), h("small", {}, (P.nick ? " @" + A.name : "") + " ID " + A.id), ...roleTags(A.id)), out));
+  const who = h("div", { class: "chip" }, pic ? h("img", { src: pic, alt: "" }) : "", h("div", {}, h("b", {}, P.nick || A.name), h("small", {}, (P.nick ? " @" + A.name : "") + " ID " + A.id), ...roleTags(A.id)),
+    state.askOut ? "" : h("button", { class: "btn ghost sm", type: "button", onclick: () => { state.askOut = true; drawAcct(); } }, t("logout")));
+  if (!state.askOut) { box.replaceChildren(who); return; }
+  box.replaceChildren(who, h("div", { class: "app" }, h("b", {}, t("outAsk")), h("div", { class: "row" },
+    h("button", { class: "btn sm", type: "button", onclick: () => leave(false) }, t("outConfirm")),
+    h("button", { class: "btn ghost sm", type: "button", onclick: () => leave(true) }, t("changeAcct")),
+    h("button", { class: "btn ghost sm", type: "button", onclick: () => { state.askOut = false; drawAcct(); } }, t("rvCancel")))));
 }
 function drawView() {
   const view = document.getElementById("view");
