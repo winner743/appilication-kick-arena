@@ -6,6 +6,13 @@
       "role": "tester",
       "status": "declined",
       "reason": "You already a testers"
+    },
+    {
+      "userId": 8469510776,
+      "name": "winnertupiq52",
+      "role": "builder",
+      "status": "declined",
+      "reason": ""
     }
   ]
 }
