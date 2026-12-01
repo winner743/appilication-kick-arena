@@ -509,6 +509,32 @@ async function rbxGet(host, path) {
   throw new Error("net");
 }
 const RBX_CACHE = new Map();
+/* Fresh read for data that changes (the profile description). A unique number is added to every request so no proxy can answer
+   with an old copy, and when the answer must contain a given text, ANY route that shows it wins (an old copy never hides it). */
+async function rbxGetFresh(host, path, want, grace) {
+  const path2 = path + (path.includes("?") ? "&" : "?") + "_=" + Date.now() + Math.floor(Math.random() * 1000);
+  const real = "https://" + host + ".roblox.com" + path2;
+  const enc2 = encodeURIComponent(real);
+  const routes = [
+    ["https://" + host + ".roproxy.com" + path2], [real],
+    ["https://corsproxy.io/?url=" + enc2], ["https://api.allorigins.win/raw?url=" + enc2], ["https://api.allorigins.win/get?url=" + enc2, "contents"],
+    ["https://api.codetabs.com/v1/proxy/?quest=" + enc2], ["https://thingproxy.freeboard.io/fetch/" + real], ["https://cors.eu.org/" + real], ["https://yacdn.org/proxy/" + real],
+  ];
+  return new Promise((resolve, reject) => {
+    let pending = routes.length, first = null, done = false;
+    for (const [u, f] of routes) {
+      routeFetch(u, f).then((j) => {
+        if (done) return;
+        if (!want) { done = true; resolve(j); return; }
+        if (want(j)) { done = true; resolve(j); return; }
+        if (!first) { first = j; if (grace) setTimeout(() => { if (!done) { done = true; resolve(first); } }, grace); }
+      }).catch(() => {}).finally(() => {
+        if (done) return;
+        if (--pending === 0) { done = true; if (first) resolve(first); else reject(new Error("net")); }
+      });
+    }
+  });
+}
 async function rbxLookup(name) {
   const body = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ usernames: [name], excludeBannedUsers: true }) };
   const byName = ["https://users.roproxy.com/v1/usernames/users", "https://users.roblox.com/v1/usernames/users"].map(async (u) => {
@@ -524,8 +550,8 @@ async function rbxLookup(name) {
   try { return await Promise.any([...byName, bySearch]); }
   catch (e) { throw new Error("net"); }
 }
-async function rbxDescription(id) {
-  const j = await rbxGet("users", "/v1/users/" + id);
+async function rbxDescription(id, code) {
+  const j = await rbxGetFresh("users", "/v1/users/" + id, code ? (x) => String(x.description || "").includes(code) : null);
   return j.description || "";
 }
 async function rbxHeadshot(id) {
@@ -556,10 +582,12 @@ function profileBox(p, onCode, msg, once) {
   const live = h("small", { class: "hint" }, "\u25CF " + t("pfLive"));
   const box = h("div", { class: "app" }, h("div", { class: "row" }, img, h("div", {}, title, h("div", {}, "ID " + p.id), meta, counts)), h("span", { class: "lbl" }, t("pfAbout")), desc, live);
   let lastDesc = null, lastImg = "", round = 0, stopped = false;
+  let busy = false;
   async function refresh(first) {
-    if (stopped) return;
+    if (stopped || busy) return;
+    busy = true;
     try {
-      const [u, av] = await Promise.all([rbxGet("users", "/v1/users/" + p.id), rbxAvatar(p.id)]);
+      const [u, av] = await Promise.all([rbxGetFresh("users", "/v1/users/" + p.id, p.code ? (x) => String(x.description || "").includes(p.code) : null, 3000), rbxAvatar(p.id)]);
       const d = u.description || "";
       if (!first && (d !== lastDesc || (av && av !== lastImg))) { show(msg, "ok", t("pfChanged")); setTimeout(() => { if (msg.textContent === t("pfChanged")) hide(msg); }, 2500); }
       lastDesc = d; if (av) { lastImg = av; img.src = av; }
@@ -573,6 +601,7 @@ function profileBox(p, onCode, msg, once) {
       round++;
       if (p.code && d.includes(p.code)) { stopped = true; live.textContent = t("pfFound"); onCode(); }
     } catch (e) { live.textContent = "\u25CF " + t("pfLive") + " (" + t("netFail") + ")"; }
+    finally { busy = false; }
   }
   refresh(true);
   if (once) return box;
@@ -600,7 +629,7 @@ function loginCard() {
     const doVerify = async () => {
       verify.disabled = true; show(msg, "", t("verifying"));
       try {
-        const d = await rbxDescription(p.id);
+        const d = await rbxDescription(p.id, p.code);
         if (!d.includes(p.code)) { show(msg, "err", t("codeMissing")); verify.disabled = false; return; }
         finishLogin({ id: p.id, name: p.name, display: p.display });
       } catch (e) { show(msg, "err", t("netFail") + " (" + lastErr + ")"); verify.disabled = false; }
