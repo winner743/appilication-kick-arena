@@ -447,6 +447,7 @@ function reviewCard() {
 
 /* ---------- settings ---------- */
 const CFG = {
+  FB_URL: "https://discord-app-38387-default-rtdb.asia-southeast1.firebasedatabase.app", // shared database for friends and applications
   FRIEND_WEBHOOK: "https://discord.com/api/webhooks/1576951959859236985/M72-DRhI_N1GErnJPkjklb4LIHJWB9WE0-8ur1aC9AxpDtN6KcBucU3bBeg2qNuoviTx", // Friend role announcements
   WEBHOOK_URL: "https://discord.com/api/webhooks/1576391597765951798/Ro5U2Mt2hWUXAT59GxKj-gRqEo2bf-7vlT5G_0_L4coL-6zPGvupTU7FdqSYK019yN5g", // the owner's private Discord channel webhook
   SITE_SECRET: "1eafdff7a7464762b4f3d419c2890987", // signs backup codes and email links
@@ -763,6 +764,7 @@ function buildForm(role) {
       fd.append("payload_json", JSON.stringify({ username: "KickArena Staff Desk", embeds: [embed] }));
       const r = await fetch(CFG.WEBHOOK_URL + (CFG.WEBHOOK_URL.includes("?") ? "&" : "?") + "wait=true", { method: "POST", body: fd });
       if (!r.ok) throw new Error("send");
+      saveApplicationCopy(role, A, v, { files });
       store.set("ka-last-" + role, Date.now());
       store.set("ka-sent-" + role, Date.now());
       show(status, "ok", t("okSent"));
@@ -1034,6 +1036,180 @@ function friendsCard() {
   return card;
 }
 
+
+/* ---------- Friends hub (shared data in Firebase Realtime Database) ---------- */
+Object.assign(TX.en, {
+  fbOff: "The shared database is not set up.", fbFail: "Could not reach the shared database. Try again.",
+  fhIntro: "Add friends on this site. The other person gets your request and can Accept or Decline. Friends of a Developer, Staff, Tester or Builder earn a Friend role.",
+  fhAdd: "Add friend", fhHint: "Enter their current Roblox username or user ID. They must have opened this site once.", fhSend: "Send request",
+  fhNoUser: "That player has not opened this site yet.", fhSelf: "You cannot add yourself.", fhAlready: "You are already friends.", fhSentOk: "Request sent to {n}.", fhDup: "Request already sent.",
+  fhIn: "Requests for you", fhNoIn: "No requests right now.", fhAccept: "Accept", fhDecline: "Decline", fhFriends: "Your friends", fhNoFr: "No friends yet.", fhRemove: "Remove",
+  fhRoles: "Your Friend roles", fhNoRoles: "No Friend role yet. Become friends with a Developer, Staff, Tester or Builder.", fhNowFriends: "You are now friends with {n}.",
+  fhCmd: "Commands", fhCmdHint: "Type a command and press Run. Results are also sent to Discord.", fhRun: "Run", fhUnknown: "Unknown command. Try: /check friend role, /check my friends, /check application, /recommended pick", fhStaffOnly: "Only Developer and Staff can use this command.",
+  fhNoApps: "No applications yet.", fhGood: "SUITABLE", fhMaybe: "MAYBE", fhBad: "NOT SUITABLE", fhNote: "Automatic rating from the answers (length, detail, proof). The owner always decides.",
+});
+Object.assign(TX.id, {
+  fbOff: "Database bersama belum diatur.", fbFail: "Tidak bisa menjangkau database bersama. Coba lagi.",
+  fhIntro: "Tambah teman di website ini. Orangnya menerima permintaanmu dan bisa Accept atau Decline. Teman dari Developer, Staff, Tester atau Builder mendapat role Friend.",
+  fhAdd: "Tambah teman", fhHint: "Masukkan username Roblox saat ini atau user ID. Mereka harus pernah membuka website ini.", fhSend: "Kirim permintaan",
+  fhNoUser: "Pemain itu belum pernah membuka website ini.", fhSelf: "Tidak bisa menambah diri sendiri.", fhAlready: "Kalian sudah berteman.", fhSentOk: "Permintaan dikirim ke {n}.", fhDup: "Permintaan sudah terkirim.",
+  fhIn: "Permintaan untukmu", fhNoIn: "Belum ada permintaan.", fhAccept: "Terima", fhDecline: "Tolak", fhFriends: "Temanmu", fhNoFr: "Belum ada teman.", fhRemove: "Hapus",
+  fhRoles: "Role Friend kamu", fhNoRoles: "Belum ada role Friend. Berteman dengan Developer, Staff, Tester atau Builder.", fhNowFriends: "Kamu sekarang berteman dengan {n}.",
+  fhCmd: "Perintah", fhCmdHint: "Ketik perintah lalu tekan Jalankan. Hasil juga dikirim ke Discord.", fhRun: "Jalankan", fhUnknown: "Perintah tidak dikenal. Coba: /check friend role, /check my friends, /check application, /recommended pick", fhStaffOnly: "Hanya Developer dan Staff yang bisa memakai perintah ini.",
+  fhNoApps: "Belum ada pendaftaran.", fhGood: "LAYAK", fhMaybe: "PERTIMBANGKAN", fhBad: "TIDAK LAYAK", fhNote: "Penilaian otomatis dari jawaban (panjang, detail, bukti). Keputusan tetap di owner.",
+});
+async function fb(method, path, body) {
+  if (!CFG.FB_URL || CFG.FB_URL.indexOf("https://") !== 0) throw new Error("off");
+  const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 12000);
+  try {
+    const r = await fetch(CFG.FB_URL.replace(/\/+$/, "") + "/" + path + ".json", { method, signal: ctl.signal, headers: body === undefined ? {} : { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+    if (!r.ok) throw new Error("http " + r.status);
+    return await r.json();
+  } finally { clearTimeout(tm); }
+}
+const fbGet = (p) => fb("GET", p), fbPut = (p, v) => fb("PUT", p, v), fbDel = (p) => fb("DELETE", p), fbPatch = (p, v) => fb("PATCH", p, v);
+const fbTop = (obj) => Object.entries(obj || {});
+function rateApplication(a) {
+  let s = 0; const why = [];
+  const len = (a.reason || "").length;
+  if (len >= 250) { s += 30; why.push("detailed reason"); } else if (len >= 120) { s += 20; why.push("good reason"); } else if (len >= 40) { s += 10; why.push("short reason"); } else why.push("very short reason");
+  const ex = (a.extra || "").length;
+  if (ex >= 300) { s += 30; why.push("lots of detail"); } else if (ex >= 120) { s += 20; } else if (ex >= 40) { s += 10; } else why.push("little detail");
+  if (a.bugs) { if (a.bugs >= 15) s += 25; else if (a.bugs >= 10) s += 18; why.push(a.bugs + " bugs listed"); }
+  if (a.proof) { s += 15; why.push("proof attached"); } else why.push("no proof");
+  if (a.contact) s += 5;
+  if (a.hours >= 10) s += 5;
+  if (/(.)\1{7,}/.test(a.reason || "") || /^(.{1,12})\1{3,}$/i.test((a.reason || "").trim())) { s -= 30; why.push("looks like spam"); }
+  s = Math.max(0, Math.min(100, s));
+  return { score: s, verdict: s >= 60 ? "fhGood" : s >= 40 ? "fhMaybe" : "fhBad", why };
+}
+async function saveApplicationCopy(role, A, v, extra) { // keeps a readable copy so /check application can list it
+  try {
+    const keys = { tester: ["bugs"], admin: ["expAdmin"], builder: ["exp", "tools"] }[role] || [];
+    const ex = keys.map((k) => v(k)).join("\n");
+    const bugs = role === "tester" ? v("bugs").split("\n").filter((x) => x.trim().length > 2).length : 0;
+    const proof = FIELDS[role].some(([id, type]) => type === "file" && (extra.files[id] || v(id + "-link")));
+    await fbPut("apps/" + A.id + "_" + role, { id: A.id, name: A.name, role, reason: v("reason").slice(0, 1500), extra: ex.slice(0, 1500), bugs, proof, contact: !!v("contact"), hours: Number(v("hours")) || 0, ts: Date.now() });
+  } catch (e) { /* the Discord application was still sent */ }
+}
+function friendsHub() {
+  const card = h("div", { class: "card" }, h("h2", {}, t("friends")), h("p", { class: "intro" }, t("fhIntro")));
+  const A = state.acct, info = h("div", { class: "msg", hidden: true });
+  const inBox = h("div", { class: "field" }), frBox = h("div", { class: "field" }), roleBox = h("div", { class: "field" });
+  const out = h("pre", { class: "hint", style: "white-space:pre-wrap;word-break:break-word;text-align:left;margin:0" }, "");
+  const nameOf = (id) => { const m = roster().find((x) => x.id === Number(id)); return m ? m.name : null; };
+  const failMsg = (e) => show(info, "err", e && e.message === "off" ? t("fbOff") : t("fbFail"));
+  let friends = {};
+  async function load() {
+    try {
+      fbPut("users/" + A.id, { name: A.name, ts: Date.now() }).catch(() => {});
+      const [rq, fr] = await Promise.all([fbGet("req/" + A.id), fbGet("friends/" + A.id)]);
+      friends = fr || {};
+      drawIn(rq || {}); drawFr(); drawRoles();
+    } catch (e) { failMsg(e); }
+  }
+  function person(id, name) {
+    const img = h("img", { alt: "", width: "40", height: "40", style: "border-radius:10px;background:#222" });
+    rbxHeadshot(Number(id)).then((s) => { if (s) img.src = s; });
+    return h("div", { class: "row" }, img, h("div", {}, h("b", {}, name), h("div", {}, "ID " + id), h("div", { class: "row" }, ...roleTags(Number(id)))));
+  }
+  function drawIn(rq) {
+    inBox.replaceChildren(h("span", { class: "lbl" }, t("fhIn")));
+    const list = fbTop(rq);
+    if (!list.length) inBox.append(h("p", { class: "hint" }, t("fhNoIn")));
+    for (const [from, d] of list) {
+      const row = h("div", { class: "app" }, person(from, d.name), h("div", { class: "row" },
+        h("button", { class: "btn sm", type: "button", onclick: async (ev) => { ev.target.disabled = true; try {
+          await fbPatch("", { ["friends/" + A.id + "/" + from]: { name: d.name, ts: Date.now() }, ["friends/" + from + "/" + A.id]: { name: A.name, ts: Date.now() }, ["req/" + A.id + "/" + from]: null });
+          show(info, "ok", t("fhNowFriends").replace("{n}", d.name)); load();
+        } catch (e) { ev.target.disabled = false; failMsg(e); } } }, t("fhAccept")),
+        h("button", { class: "btn ghost sm", type: "button", onclick: async (ev) => { ev.target.disabled = true; try { await fbDel("req/" + A.id + "/" + from); load(); } catch (e) { ev.target.disabled = false; failMsg(e); } } }, t("fhDecline"))));
+      inBox.append(row);
+    }
+  }
+  function drawFr() {
+    frBox.replaceChildren(h("span", { class: "lbl" }, t("fhFriends")));
+    const list = fbTop(friends);
+    if (!list.length) frBox.append(h("p", { class: "hint" }, t("fhNoFr")));
+    for (const [id, d] of list) frBox.append(h("div", { class: "app" }, person(id, d.name), h("div", { class: "row" },
+      h("button", { class: "btn ghost sm", type: "button", onclick: async () => { try { await fbPatch("", { ["friends/" + A.id + "/" + id]: null, ["friends/" + id + "/" + A.id]: null }); load(); } catch (e) { failMsg(e); } } }, t("fhRemove")))));
+  }
+  function drawRoles() {
+    roleBox.replaceChildren(h("span", { class: "lbl" }, t("fhRoles")));
+    const earned = roster().filter((m) => m.id !== A.id && friends[m.id]);
+    if (!earned.length) { roleBox.append(h("p", { class: "hint" }, t("fhNoRoles"))); return; }
+    const seen = new Set(), wrap = h("div", { class: "row" });
+    for (const m of earned) { if (seen.has(m.roleKey)) continue; seen.add(m.roleKey); wrap.append(friendRoleTag(m.roleKey, m.name)); }
+    roleBox.append(wrap, h("small", { class: "hint" }, earned.map((m) => m.name).join(", ")));
+    const known = store.get("ka-friend-roles") || [];
+    const fresh = earned.filter((m) => !known.includes(A.id + ":" + m.id + ":" + m.roleKey));
+    if (fresh.length) { store.set("ka-friend-roles", known.concat(fresh.map((m) => A.id + ":" + m.id + ":" + m.roleKey))); announceFriendRoles(fresh); }
+  }
+  const input = h("input", { id: "fr-q", type: "text", placeholder: t("frSearch"), autocomplete: "off", maxlength: "40" });
+  async function send() {
+    const q = input.value.trim().replace(/^@/, ""); if (!q) return;
+    show(info, "", "...");
+    try {
+      const isId = /^\d{1,12}$/.test(q);
+      const u = isId ? await rbxById(q) : await rbxLookup(q);
+      if (!u) return show(info, "err", t("frNotFound"));
+      const id = Number(u.id);
+      if (id === A.id) return show(info, "err", t("fhSelf"));
+      const reg = await fbGet("users/" + id);
+      if (!reg) return show(info, "err", t("fhNoUser"));
+      if (!isId && String(reg.name).toLowerCase() !== q.toLowerCase()) return show(info, "err", t("fhNoUser"));
+      if (friends[id]) return show(info, "err", t("fhAlready"));
+      if (await fbGet("req/" + id + "/" + A.id)) return show(info, "err", t("fhDup"));
+      await fbPut("req/" + id + "/" + A.id, { name: A.name, ts: Date.now() });
+      input.value = ""; show(info, "ok", t("fhSentOk").replace("{n}", reg.name));
+    } catch (e) { failMsg(e); }
+  }
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") send(); });
+  /* commands */
+  const cmd = h("input", { id: "fr-cmd", type: "text", placeholder: "/check my friends", autocomplete: "off", maxlength: "40" });
+  async function postHook(url, title, text) {
+    if (!url || url.indexOf("https://") !== 0) return;
+    try { await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: "KickArena Commands", embeds: [{ title, description: String(text).slice(0, 3900), color: 4037631, timestamp: new Date().toISOString() }] }) }); } catch (e) { /* shown on the site anyway */ }
+  }
+  const tagName = (rk) => TAGS[rk][0].replace(/^[^A-Z]+/, "");
+  async function run() {
+    const c = cmd.value.trim().toLowerCase().replace(/\s+/g, " ");
+    if (!c) return;
+    out.textContent = "...";
+    try {
+      let title, text, hook = CFG.FRIEND_WEBHOOK;
+      if (c === "/check friend role") {
+        const all = (await fbGet("friends")) || {}, users = (await fbGet("users")) || {}, lines = [];
+        for (const m of roster()) {
+          const names = Object.keys(all).filter((uid) => all[uid] && all[uid][m.id] && Number(uid) !== m.id).map((uid) => (users[uid] && users[uid].name) || uid);
+          lines.push("Friend of " + tagName(m.roleKey) + " (" + m.name + "): " + (names.length ? names.length + " - " + names.join(", ") : "none"));
+        }
+        title = "Friend roles (everyone)"; text = lines.join("\n") || "-";
+      } else if (c === "/check my friends") {
+        const list = fbTop(friends);
+        title = "Friends of " + A.name; text = list.length ? list.map(([id, d]) => d.name + " (" + id + ")" + roster().filter((m) => m.id === Number(id)).map((m) => " [" + tagName(m.roleKey) + "]").join("")).join("\n") : "No friends yet.";
+      } else if (c === "/check application" || c === "/recommended pick") {
+        if (!canCodes()) { out.textContent = t("fhStaffOnly"); return; }
+        const apps = fbTop(await fbGet("apps")).map(([, a]) => a).sort((a, b) => b.ts - a.ts);
+        hook = CFG.WEBHOOK_URL;
+        if (!apps.length) { out.textContent = t("fhNoApps"); return; }
+        if (c === "/check application") { title = "Applications (" + apps.length + ")"; text = apps.map((a) => a.name + " (" + a.id + ") - " + a.role + " - " + new Date(a.ts).toLocaleDateString()).join("\n"); }
+        else {
+          const rated = apps.map((a) => ({ a, r: rateApplication(a) })).sort((x, y) => y.r.score - x.r.score);
+          title = "Recommended pick"; text = rated.map(({ a, r }) => a.name + " - " + a.role + " - " + r.score + "/100 " + TX.en[r.verdict] + " (" + r.why.join(", ") + ")").join("\n") + "\n\n" + TX.en.fhNote;
+        }
+      } else { out.textContent = t("fhUnknown"); return; }
+      out.textContent = text;
+      postHook(hook, title, text);
+    } catch (e) { out.textContent = e && e.message === "off" ? t("fbOff") : t("fbFail"); }
+  }
+  cmd.addEventListener("keydown", (e) => { if (e.key === "Enter") run(); });
+  card.append(h("div", { class: "field" }, h("label", { for: "fr-q" }, t("fhAdd")), input, h("small", { class: "hint" }, t("fhHint")), h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: send }, t("fhSend")))), info, inBox, frBox, roleBox,
+    h("div", { class: "field" }, h("label", { for: "fr-cmd" }, t("fhCmd")), cmd, h("small", { class: "hint" }, t("fhCmdHint")), h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: run }, t("fhRun"))), out));
+  load();
+  const iv = setInterval(() => { if (!document.body.contains(card)) clearInterval(iv); else load(); }, 15000);
+  return card;
+}
 
 /* ---------- Profile, backup code, email, authenticator ---------- */
 Object.assign(TX.en, {
@@ -1355,7 +1531,7 @@ function drawView() {
   if (!state.acct) view.replaceChildren(loginCard());
   else if (state.tab === "status") view.replaceChildren(statusCard());
   else if (state.tab === "team") view.replaceChildren(teamCard());
-  else if (state.tab === "friends") view.replaceChildren(friendsCard());
+  else if (state.tab === "friends") view.replaceChildren(friendsHub());
   else if (state.tab === "profile") view.replaceChildren(profileCard());
   else if (state.tab === "codes") view.replaceChildren(codesCard());
   else if (state.tab === "review" && state.acct.id === OWNER_ID) view.replaceChildren(reviewCard());
